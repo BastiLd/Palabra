@@ -1,0 +1,110 @@
+// Anruf: ein Gespräch mit Ladora in der Fremdsprache. Sie spricht, du antwortest per Tippen, Vorschlag oder Mikrofon.
+import { S, course, addXp, markDone, flush } from './store.js';
+import { $, $$, esc, ic, fx, mood, sfx, toast, charBar, glowField, confetti, reduced } from './ui.js';
+import { has, onCaps, askJson, aiMsg, say, stopSay, canSay, dictate } from './caps.js';
+import { CALL_SCENES, CALL_DEMO } from './data.js';
+
+const LN = { es: 'Spanisch', en: 'Englisch' };
+let scene = 'small', level = 'a1', callLang = '';
+export function vCall(v, ctx) {
+  const c = course(); if (!callLang || (c.lang !== callLang && LN[c.lang])) callLang = LN[c.lang] ? c.lang : (callLang || 'es');
+  let ctrl = null, timer = 0, live = false, mic = null;
+  ctx.cleanup(() => { live = false; ctrl && ctrl.abort(); clearInterval(timer); stopSay(); mic && mic.stop(); fx.mascot.talk(false); document.body.classList.remove('focus'); });
+  ctx.cleanup(onCaps(() => { const n = $('#callNote', v); if (n) n.textContent = note(); }));
+  const note = () => has.sample === false ? 'Die KI ist in dieser Ansicht nicht freigegeben. Ich spiele dir ein vorbereitetes Gespräch vor, damit du den Ablauf siehst.' : has.dictation ? 'Du kannst tippen, einen Vorschlag wählen oder ins Mikrofon sprechen.' : 'Du antwortest per Tippen oder wählst einen Vorschlag. Das Mikrofon gibt es in dieser Ansicht nur am PC in Chrome oder Edge.';
+
+  function lobby() {
+    const scenes = CALL_SCENES[callLang] || CALL_SCENES.es; if (!scenes.some(s => s[0] === scene)) scene = scenes[0][0];
+    v.innerHTML = `<section class="page-head"><p class="kicker">Sprechen üben</p><h1>An<span class="swash">ruf</span></h1></section>
+      <div class="call-lobby"><div class="stage call-stage" data-mascot="ladora" aria-hidden="true"></div>
+        <div class="call-set"><p class="lead">Ladora ruft dich an und spricht mit dir ${LN[callLang]}. Sie bleibt bei einfachen Sätzen und verbessert dich freundlich.</p>
+          ${LN[c.lang] ? '' : `<div class="fld"><span>Sprache</span><div class="chips" id="cl">${Object.entries(LN).map(([k, n]) => `<button class="chip ${k === callLang ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div></div>`}
+          <div class="fld"><span>Worüber sprecht ihr?</span><div class="chips wrap" id="sc">${scenes.map(s => `<button class="chip ${s[0] === scene ? 'on' : ''}" data-v="${s[0]}">${esc(s[1])}</button>`).join('')}</div></div>
+          <div class="fld"><span>Niveau</span><div class="chips" id="lv"><button class="chip ${level === 'a1' ? 'on' : ''}" data-v="a1">Anfänger</button><button class="chip ${level === 'a2' ? 'on' : ''}" data-v="a2">Schon etwas Übung</button></div></div>
+          <button class="btn big block green" id="callGo">${ic('phone')}<span>Anrufen</span></button><p class="muted small" id="callNote">${esc(note())}</p></div></div>`;
+    fx.mascot.mount($('[data-mascot]', v));
+    v.onclick = e => {
+      const ch = e.target.closest('.chip'); if (ch) { const box = ch.parentElement; $$('.chip', box).forEach(x => x.classList.toggle('on', x === ch)); if (box.id === 'sc') scene = ch.dataset.v; if (box.id === 'lv') level = ch.dataset.v; if (box.id === 'cl') { callLang = ch.dataset.v; lobby(); } return; }
+      if (e.target.closest('#callGo')) ring();
+    };
+  }
+
+  function ring() {
+    const sc = (CALL_SCENES[callLang] || CALL_SCENES.es).find(s => s[0] === scene), demo = has.sample !== true;
+    document.body.classList.add('focus'); mood('call'); live = true; v.onclick = null;
+    v.innerHTML = `<div class="call-live">
+      <div class="call-bar"><a class="icon-btn" href="#heute" aria-label="Anruf verlassen">${ic('x')}</a><span class="live-dot" aria-hidden="true"></span><b class="dot-num" id="cTime">0<i>:</i>00</b><span class="who">Ladora · ${demo ? 'Beispielgespräch im Café' : esc(sc[1])}</span><button class="icon-btn ${S.prefs.captions ? 'on' : ''}" id="capBtn" aria-pressed="${!!S.prefs.captions}" aria-label="Übersetzung ein oder aus">${ic('captions')}</button></div>
+      <div class="stage call-stage" data-mascot="ladora" aria-hidden="true"></div>
+      <div class="chat ${S.prefs.captions ? '' : 'nocap'}" id="chat" aria-live="polite"></div>
+      <div class="ideas" id="ideas"></div>
+      <div class="call-in"><div class="write"><input class="field" id="cIn" type="text" placeholder="Auf ${LN[callLang]} antworten …" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" disabled></div><div id="cBar"></div>
+        <div class="call-btns"><button class="btn red" id="hang">${ic('phone')}<span>Auflegen</span></button>${has.dictation ? `<button class="mic sm" id="cMic" aria-label="Sprechen" disabled>${ic('mic')}</button>` : ''}<button class="btn" id="cSend" disabled>Senden</button></div></div></div>`;
+    fx.mascot.mount($('[data-mascot]', v));
+    const chat = $('#chat', v), inp = $('#cIn', v), send = $('#cSend', v), ideas = $('#ideas', v), micB = $('#cMic', v);
+    const bar = charBar(callLang, inp); if (bar) $('#cBar', v).appendChild(bar); glowField(inp);
+    const t0 = Date.now(), fixes = []; let turns = 0, waiting = true, step = 0, lastMe = null;
+    const hist = [{ role: 'user', content: `Du bist Ladora, eine freundliche Gesprächspartnerin am Telefon. Du sprichst mit einem deutschsprachigen Schüler, der ${LN[callLang]} lernt (Niveau ${level === 'a1' ? 'A1, absoluter Anfänger' : 'A2'}).\nSzene: ${sc[2]}\nRegeln:\n- Sprich nur ${LN[callLang]}, in kurzen, einfachen Sätzen: höchstens zwei Sätze, zusammen höchstens 18 Wörter.\n- Stell am Ende meist eine einfache Frage und bleib in der Szene.\n- Macht der Schüler einen Fehler, sprich normal weiter und gib die Korrektur nur im Feld "fix" an.\n- Schreibt der Schüler auf Deutsch, hilf ihm mit einem einfachen Satz weiter.\nAntworte IMMER NUR mit JSON: {"reply":"dein nächster Satz auf ${LN[callLang]}","de":"deutsche Übersetzung davon","fix":"die letzte Nachricht des Schülers in richtigem ${LN[callLang]}, nur wenn sie einen Fehler hatte, sonst leer","why":"ein kurzer deutscher Satz, was falsch war, sonst leer","ideas":["zwei oder drei kurze Antworten, die der Schüler jetzt geben könnte, auf ${LN[callLang]}"]}\nBeginne jetzt das Gespräch mit einer Begrüßung.` }];
+    timer = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000), el = $('#cTime', v); if (el) el.innerHTML = Math.floor(s / 60) + '<i>:</i>' + String(s % 60).padStart(2, '0'); }, 1000);
+    const scroll = () => chat.scrollTo({ top: chat.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
+    const enable = on => { waiting = !on; inp.disabled = !on; send.disabled = !on || !inp.value.trim(); if (micB) micB.disabled = !on; };
+    function bubble(who, html) { const d = document.createElement('div'); d.className = 'msg ' + who; d.innerHTML = html; chat.appendChild(d); scroll(); setTimeout(scroll, 380); return d; }
+    function aiSays(r) {
+      const text = String(r.reply || '').slice(0, 400), de = String(r.de || '').slice(0, 400);
+      const b = bubble('ai', `<p>${esc(text)}</p>${de ? `<small class="cap">${esc(de)}</small>` : ''}${canSay() ? `<button class="say sm" data-say="${esc(text)}" data-lang="${callLang}" aria-label="Nochmal anhören">${ic('speaker')}</button>` : ''}`);
+      if (r.fix && lastMe && String(r.fix).trim() && String(r.fix).trim().toLowerCase() !== lastMe.dataset.t.toLowerCase()) { lastMe.insertAdjacentHTML('beforeend', `<small class="fix">${ic('bulb')}<span>Besser: <b>${esc(r.fix)}</b>${r.why ? ' ' + esc(r.why) : ''}</span></small>`); fixes.push({ fix: String(r.fix), why: String(r.why || '') }); }
+      const list = (Array.isArray(r.ideas) ? r.ideas : []).filter(x => typeof x === 'string' && x.trim()).slice(0, 3);
+      ideas.innerHTML = list.map(x => `<button class="chip idea">${esc(x)}</button>`).join('');
+      fx.mascot.talk(true, 'ladora'); say(text, { lang: callLang, rate: S.prefs.rate, onend: () => fx.mascot.talk(false, 'ladora') });
+      if (!canSay()) setTimeout(() => fx.mascot.talk(false, 'ladora'), 1600);
+      enable(true); if (matchMedia('(hover:hover)').matches) inp.focus({ preventScroll: true });
+    }
+    async function turn() {
+      enable(false); ideas.innerHTML = ''; const dots = bubble('ai typing', '<i></i><i></i><i></i>'); fx.mascot.react('nod', 'ladora');
+      if (demo) { await new Promise(r => setTimeout(r, 900)); if (!live) return; dots.remove(); const line = CALL_DEMO[step]; step += 2; if (!line) return end(); const nextMe = CALL_DEMO[step - 1]; aiSays({ reply: line.es, de: line.de, ideas: nextMe ? nextMe.opts : [] }); if (!nextMe) setTimeout(() => live && end(), 3200); return; }
+      ctrl = new AbortController(); const my = ctrl;
+      try {
+        const r = await askJson(hist, { modelTier: 'quick', cache: false, signal: my.signal }); if (!live || my.signal.aborted) return;
+        dots.remove(); if (!r || !r.reply) throw { code: 'empty_completion' };
+        hist.push({ role: 'assistant', content: JSON.stringify({ reply: r.reply, de: r.de || '', fix: r.fix || '', why: r.why || '', ideas: r.ideas || [] }) }); aiSays(r);
+      } catch (e) {
+        if (!live || my.signal.aborted) return; dots.remove(); const m = aiMsg(e);
+        if (hist[hist.length - 1].role === 'user' && hist.length > 1) { const last = hist.pop(); inp.value = last.content; }
+        bubble('sys', `<p>${esc(m || 'Das hat gerade nicht geklappt.')}</p>${hist.length > 1 ? '' : `<button class="btn sm" id="retry">Nochmal versuchen</button>`}`); const rb = $('#retry', v); if (rb) rb.onclick = () => { rb.closest('.msg').remove(); turn(); };
+        if (hist.length > 1) enable(true);
+      }
+    }
+    function sendMe(text) {
+      text = String(text || '').trim().slice(0, 300); if (!text || waiting) return; stopSay(); fx.mascot.talk(false, 'ladora');
+      lastMe = bubble('me', `<p>${esc(text)}</p>`); lastMe.dataset.t = text; inp.value = ''; inp.dispatchEvent(new Event('input')); turns++; addXp(2); ctx.updHeader(true); sfx.tap();
+      if (!demo) hist.push({ role: 'user', content: text });
+      if (!demo && turns >= 12) return end();
+      turn();
+    }
+    function end() {
+      if (!live) return; live = false; ctrl && ctrl.abort(); clearInterval(timer); stopSay(); mic && mic.stop(); fx.mascot.talk(false);
+      const secs = Math.round((Date.now() - t0) / 1000); if (turns) { addXp(5); markDone('call'); ctx.updHeader(true); }
+      document.body.classList.remove('focus'); flush();
+      v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${turns ? 'Gut <span class="swash">gesprochen!</span>' : 'Bis zum <span class="swash">nächsten Mal!</span>'}</h1><p class="lead">${turns ? `${turns} ${turns === 1 ? 'Antwort' : 'Antworten'} in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} Minuten.` : 'Du hast aufgelegt, bevor es losging.'}${fixes.length ? ' Das kannst du dir merken:' : turns ? ' Ohne eine einzige Korrektur.' : ''}</p>
+        ${fixes.length ? `<ul class="words fixes">${fixes.slice(-5).map(f => `<li><b>${esc(f.fix)}</b><span>${esc(f.why)}</span></li>`).join('')}</ul>` : ''}
+        <div class="end-btns"><button class="btn big" id="again">${ic('phone')}<span>Nochmal anrufen</span></button><a class="btn big ghost" href="#heute">Fertig</a></div></div>`;
+      fx.mascot.mount($('[data-mascot]', v)); mood('good'); if (turns) { confetti(90); sfx.win(); fx.mascot.react('happy'); }
+      $('#again', v).onclick = lobby;
+    }
+    inp.addEventListener('input', () => { send.disabled = waiting || !inp.value.trim(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendMe(inp.value); } });
+    send.onclick = () => sendMe(inp.value);
+    ideas.addEventListener('click', e => { const i = e.target.closest('.idea'); if (i) sendMe(i.textContent); });
+    $('#hang', v).onclick = end;
+    $('.call-bar .icon-btn', v).addEventListener('click', e => { if (turns) { e.preventDefault(); end(); } });   // nach den ersten Antworten zeigt auch das Kreuz die Zusammenfassung
+    $('#capBtn', v).onclick = e => { S.prefs.captions = !S.prefs.captions; chat.classList.toggle('nocap', !S.prefs.captions); e.currentTarget.classList.toggle('on', S.prefs.captions); e.currentTarget.setAttribute('aria-pressed', String(S.prefs.captions)); };
+    if (micB) micB.onclick = () => {
+      if (mic) { mic.stop(); return; } stopSay(); let got = '';
+      mic = dictate({ lang: callLang, onPartial: t => { inp.value = (got + ' ' + t).trim(); }, onFinal: t => { got = (got + ' ' + t).trim(); inp.value = got; inp.dispatchEvent(new Event('input')); },
+        onState: (st, why) => { micB.classList.toggle('rec', st === 'listening' || st === 'starting'); if (st === 'idle') { mic && mic.off(); mic = null; if (why === 'not_granted') toast('Das Mikrofon ist nicht erlaubt. Du kannst weiter tippen.'); else if (got) sendMe(got); } } });
+      if (!mic) toast('Das Mikrofon ist hier nicht verfügbar.');
+    };
+    // Klingeln, dann hebt Ladora ab
+    sfx.ring(); bubble('sys', '<p>Es klingelt …</p>'); setTimeout(() => { if (!live) return; const s = $('.msg.sys', chat); s && s.remove(); fx.mascot.react('wave', 'ladora'); turn(); }, 1300);
+  }
+  lobby();
+}

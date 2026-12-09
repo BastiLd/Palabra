@@ -1,0 +1,286 @@
+/* palabra · S/W-Style: wirklich reduziert. Weiß, eine Schrift, feine Linien, viel Luft. Keine Schatten, keine Kanten, keine Farbe. */
+html[data-style=mono]:root{
+  --paper:#fff;--card:#fff;--card2:#f5f5f5;--depth:transparent;--ink:#0a0a0a;--ink2:#6a6a6a;--ink3:#767676;--line:#ededed;--line2:#dcdcdc;
+  --acc:#0a0a0a;--acc-d:#0a0a0a;--acc-ink:#fff;--acc-soft:#f5f5f5;
+  --ok:#0a0a0a;--ok-d:#0a0a0a;--ok-soft:#f5f5f5;--bad:#0a0a0a;--bad-d:#0a0a0a;--bad-soft:#fff;--sun-soft:#f7f7f7;
+  --pink:#0a0a0a;--teal:#0a0a0a;--teal-d:#0a0a0a;--sun:#0a0a0a;--violet:#0a0a0a;--leaf:#0a0a0a;--coral:#0a0a0a;
+  --r:4px;--r2:6px;--press:0px;--grain:none!important;
+  --fh:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;--ft:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;--fn:'Geist Mono',ui-monospace,Menlo,monospace;--fw:'Geist',system-ui,sans-serif;
+}
+html[data-style=mono][data-theme=dark]:root{
+  --paper:#0a0a0b;--card:#0a0a0b;--card2:#17171a;--ink:#f4f4f4;--ink2:#a6a6ad;--ink3:#8a8a91;--line:#1e1e22;--line2:#303036;
+  --acc:#f4f4f4;--acc-d:#f4f4f4;--acc-ink:#0a0a0b;--acc-soft:#17171a;--ok:#f4f4f4;--ok-d:#f4f4f4;--ok-soft:#17171a;--bad:#f4f4f4;--bad-d:#f4f4f4;--bad-soft:#0a0a0b;--sun-soft:#131316;
+  --pink:#f4f4f4;--teal:#f4f4f4;--teal-d:#f4f4f4;--sun:#f4f4f4;--violet:#f4f4f4;--leaf:#f4f4f4;--coral:#f4f4f4;
+}
+html[data-style=mono] #bg{display:none}
+html[data-style=mono] .unit,html[data-style=mono] .game,html[data-style=mono] .game-wrap{--u:var(--ink)!important;--u-d:var(--ink)!important;--u-ink:var(--paper)!important}
+html[data-style=mono] svg.i{stroke-width:1.6}
+html[data-style=mono] body{font-size:15.5px;letter-spacing:-.006em}
+
+/* Schrift */
+html[data-style=mono] h1{font-weight:600;font-size:clamp(34px,9vw,52px);letter-spacing:-.05em;line-height:1}
+html[data-style=mono] h2{font-weight:600;font-size:22px;letter-spacing:-.03em}
+html[data-style=mono] .swash{color:inherit}
+html[data-style=mono] .swash .brush,html[data-style=mono] .swash::after{display:none}
+html[data-style=mono] .sec{font:500 11.5px/1.2 var(--fn);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2);padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:0}
+html[data-style=mono] .kicker,html[data-style=mono] .label{font:500 11.5px/1.3 var(--fn);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2)}
+html[data-style=mono] .hand{font:500 13px/1.2 var(--ft);color:var(--ink2)}
+html[data-style=mono] .dot-num{font-weight:500;letter-spacing:-.04em}
+html[data-style=mono] .lead{font-size:16px}
+html[data-style=mono] .link{color:var(--ink);text-decoration-thickness:1px;font-weight:500}
+html[data-style=mono] .block{margin-top:48px}
+
+/* Kopf und Navigation */
+html[data-style=mono] .brand{font-weight:600;letter-spacing:-.05em}
+html[data-style=mono] .brand-dot{width:9px;height:9px;border-radius:50%;transform:none}
+html[data-style=mono] .pill{font-size:15px;gap:5px}
+html[data-style=mono] .pill svg{fill:none;stroke-width:1.6;stroke:var(--ink2);width:16px;height:16px}
+html[data-style=mono] .switch{box-shadow:inset 0 0 0 1px var(--line2);background:none;padding:2px}
+html[data-style=mono] .switch button{font-weight:500;padding:7px 9px;border-radius:5px}
+html[data-style=mono] .avatar{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2);border-radius:var(--r);font-weight:500;font-size:14px;width:34px;height:34px}
+html[data-style=mono] .tabs{border-top:1px solid var(--line);--tab-h:60px}
+html[data-style=mono] .tabs .wave{display:none}
+html[data-style=mono] .tabs a[data-tab]{font-weight:500;font-size:10.5px}
+html[data-style=mono] .tabs a.on svg{transform:none;stroke:var(--ink)}
+html[data-style=mono] .tabs .blob{top:0;height:1.5px;border-radius:0}
+html[data-style=mono] .main-go{width:48px;height:44px;margin-top:0;align-self:center;border-radius:var(--r);box-shadow:none}
+html[data-style=mono] .main-go svg{width:20px;height:20px}
+html[data-style=mono] .main-go:active{transform:scale(.94)}
+
+/* Knöpfe und Chips: flach */
+html[data-style=mono] .btn{font-weight:500;letter-spacing:-.01em;box-shadow:none;border-radius:var(--r)}
+html[data-style=mono] .btn:active:not(:disabled){transform:scale(.985);box-shadow:none}
+html[data-style=mono] .btn.ghost{background:none;box-shadow:inset 0 0 0 1px var(--line2)}
+html[data-style=mono] .btn.blue,html[data-style=mono] .btn.green,html[data-style=mono] .btn.red{box-shadow:none;background:var(--ink);color:var(--paper)}
+html[data-style=mono] .deck-btns .btn:first-child,html[data-style=mono] .self .btn:first-child{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+html[data-style=mono] .btn:disabled{background:var(--card2);color:var(--ink3);box-shadow:none}
+html[data-style=mono] .btn.danger{color:var(--ink)}
+html[data-style=mono] .chip{box-shadow:inset 0 0 0 1px var(--line2);background:none;font-weight:500;font-size:13.5px;padding:8px 13px}
+html[data-style=mono] .chip.on{background:var(--ink);color:var(--paper);box-shadow:none}
+html[data-style=mono] .chips{gap:6px}
+
+/* Flächen werden zu Zeilen mit Haarlinien */
+html[data-style=mono] .card{background:none;box-shadow:none;border-radius:0;padding:0}
+html[data-style=mono] .goal{padding:26px 0 0;border-top:1px solid var(--ink)}
+html[data-style=mono] .meter{height:2px;border-radius:0;background:var(--line2)}
+html[data-style=mono] .meter i{border-radius:0}
+html[data-style=mono] .meter.big{height:2px;margin:24px 0 12px}
+html[data-style=mono] .count{width:auto;height:auto;margin:0;color:var(--ink);align-items:flex-end;font:500 11.5px/1.3 var(--fn);text-transform:uppercase;letter-spacing:.09em}
+html[data-style=mono] .count span{color:var(--ink2)}
+html[data-style=mono] .count::before,html[data-style=mono] .count::after{display:none}
+html[data-style=mono] .count b{font-size:46px;letter-spacing:-.06em}
+html[data-style=mono] .squares i{width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink3);background:none}
+html[data-style=mono] .squares i.on{background:var(--ink);box-shadow:none}
+html[data-style=mono] .today{margin-top:22px}
+html[data-style=mono] .plan,html[data-style=mono] .hw,html[data-style=mono] .rounds{gap:0}
+html[data-style=mono] .plan a,html[data-style=mono] .hw-row,html[data-style=mono] .round{background:none;box-shadow:none;border-radius:0;border-bottom:1px solid var(--line);padding:17px 0}
+html[data-style=mono] .plan a:active,html[data-style=mono] .round:active{transform:none;opacity:.55}
+html[data-style=mono] .p-ic{width:24px;height:24px;background:none!important;color:var(--ink)!important;transform:none!important;border-radius:0}
+html[data-style=mono] .p-ic svg{transform:none!important}
+html[data-style=mono] .p-t b,html[data-style=mono] .round b,html[data-style=mono] .hw-t b,html[data-style=mono] .quick b{font-weight:500;font-size:15.5px}
+html[data-style=mono] .chev{width:15px!important;height:15px!important}
+html[data-style=mono] .week{gap:26px;padding-top:22px}
+html[data-style=mono] .daygoal b{font-size:40px}
+html[data-style=mono] .day i{background:none;border-radius:0;height:40px;border-bottom:1px solid var(--line2)}
+html[data-style=mono] .day i::after{left:calc(50% - 1.5px);right:auto;width:3px;border-radius:0}
+html[data-style=mono] .day.on i{box-shadow:none;border-bottom-color:var(--ink)}
+html[data-style=mono] .day{font:500 10.5px/1 var(--fn);text-transform:uppercase;letter-spacing:.06em}
+html[data-style=mono] .tick{background:none;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink3);width:24px;height:24px}
+html[data-style=mono] .tick svg{width:14px;height:14px;stroke-width:2}
+html[data-style=mono] .hw-row.done .tick{background:var(--ink);color:var(--paper)}
+html[data-style=mono] .quick{gap:0;border-top:1px solid var(--line)}
+html[data-style=mono] .quick a{background:none;box-shadow:none;border-radius:0;padding:18px 0;border-bottom:1px solid var(--line)}
+html[data-style=mono] .quick a:first-child{border-right:1px solid var(--line);padding-right:16px}
+html[data-style=mono] .quick a:last-child{padding-left:16px}
+html[data-style=mono] .quick svg{color:var(--ink);width:20px;height:20px;margin-bottom:12px}
+html[data-style=mono] .field{background:none;box-shadow:inset 0 -1px 0 var(--line2);border-radius:0;padding-left:0;padding-right:0;font-weight:400}
+html[data-style=mono] .field:focus{box-shadow:inset 0 -1.5px 0 var(--ink)}
+html[data-style=mono] .note svg,html[data-style=mono] .why svg,html[data-style=mono] .hint svg,html[data-style=mono] .round>svg:first-child{color:var(--ink)}
+html[data-style=mono] .note.warn{background:none;border:1px solid var(--line2)}
+html[data-style=mono] .words li{border-bottom-style:solid;border-bottom-color:var(--line)}
+html[data-style=mono] .words li b,html[data-style=mono] .kv b{font-weight:500}
+
+/* Lernpfad als ruhige Zeitleiste */
+html[data-style=mono] .group{font:500 11.5px/1.2 var(--fn);letter-spacing:.09em;margin:52px 0 0;padding-bottom:12px;border-bottom:1px solid var(--ink)}
+html[data-style=mono] .group:first-child{margin-top:8px}
+html[data-style=mono] .group::after{display:none}
+html[data-style=mono] .unit{margin:0;border-bottom:1px solid var(--line)}
+html[data-style=mono] .unit-head{color:var(--ink);padding:20px 0;min-height:0;gap:16px}
+html[data-style=mono] .u-no{font-size:12px;color:var(--ink3);opacity:1;width:20px}
+html[data-style=mono] .u-t b{font-weight:500;font-size:17px;letter-spacing:-.02em}
+html[data-style=mono] .u-t small{font-weight:400;color:var(--ink2);opacity:1}
+html[data-style=mono] .u-pr,html[data-style=mono] .u-pr b{font:500 12px/1 var(--fn);color:var(--ink2)}
+html[data-style=mono] .unit-head .chev{color:var(--ink3)}
+html[data-style=mono] .unit-body{padding:0 0 22px 36px}
+.tl{position:relative}
+.tl::before{content:"";position:absolute;left:4.5px;top:18px;bottom:18px;width:1px;background:var(--line2)}
+.tl-row{position:relative;display:grid;grid-template-columns:10px 104px 1fr auto;align-items:center;gap:14px;width:100%;padding:10px 0;text-align:left;font-size:14.5px}
+.tl-row .dot{width:10px;height:10px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink3);position:relative;z-index:1}
+.tl-row b{font-weight:500}
+.tl-row span{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-row em{font:500 11.5px/1 var(--fn);font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:var(--ink2)}
+.tl-row em svg{width:15px;height:15px;display:block}
+.tl .done .dot{background:var(--ink);box-shadow:none}
+.tl .done b{color:var(--ink2)}
+.tl .now .dot{box-shadow:0 0 0 1px var(--ink),0 0 0 5px var(--paper),0 0 0 6px var(--line2);background:var(--ink)}
+.tl .now em{color:var(--paper);background:var(--ink);padding:6px 9px;border-radius:5px}
+.tl .todo b{color:var(--ink2);font-weight:400}
+
+/* Lektion */
+html[data-style=mono] .bar{height:2px;border-radius:0;box-shadow:none;background:var(--line2)}
+html[data-style=mono] .bar i{border-radius:0}
+html[data-style=mono] .l-xp{font-size:14px}.l-xp svg{flex:none}
+html[data-style=mono] .l-xp svg{fill:none;stroke:var(--ink2);stroke-width:1.6;width:15px;height:15px}
+html[data-style=mono] .ex-title{font:500 11.5px/1.3 var(--fn);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2)}
+html[data-style=mono] .say-b{background:none;box-shadow:none;padding:0 0 0 6px;border-radius:0}
+html[data-style=mono] .say-b::before{display:none}
+html[data-style=mono] .word{font-weight:600;font-size:28px;letter-spacing:-.04em}
+html[data-style=mono] .word.long{font-size:20px;letter-spacing:-.02em;font-weight:500}
+html[data-style=mono] .coach .stage{width:96px;height:96px}
+html[data-style=mono] .say{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2);border-radius:var(--r)}
+html[data-style=mono] .say.big{border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--ink)}
+html[data-style=mono] .rule-card{background:none;box-shadow:none;border-left:1.5px solid var(--ink);border-radius:0;transform:none;padding:4px 0 4px 18px}
+html[data-style=mono] .fc-face{box-shadow:inset 0 0 0 1px var(--line2);border-radius:14px;background-color:var(--paper)}
+html[data-style=mono] .fc-face.back{background-color:var(--card2)}
+html[data-style=mono] .fc-face b{font-weight:600;letter-spacing:-.04em}
+html[data-style=mono] .flip-hint{font:500 11px/1 var(--fn);text-transform:uppercase;letter-spacing:.09em}
+html[data-style=mono] .stamp{border-width:1px;font-weight:500;font-size:13px;border-radius:5px;transform:none}
+html[data-style=mono] .opt,html[data-style=mono] .m-tile,html[data-style=mono] .tile,html[data-style=mono] .key{box-shadow:inset 0 0 0 1px var(--line2);background:none;font-weight:500}
+html[data-style=mono] .opt:active,html[data-style=mono] .tile:active,html[data-style=mono] .key:active{transform:scale(.98)}
+html[data-style=mono] .opt kbd{background:none;box-shadow:inset 0 0 0 1px var(--line2);font-family:var(--fn)}
+html[data-style=mono] .opt.sel,html[data-style=mono] .m-tile.sel{box-shadow:inset 0 0 0 1.5px var(--ink);background:none}
+html[data-style=mono] .opt.good,html[data-style=mono] .m-tile.good{background:var(--ink);color:var(--paper);box-shadow:none}
+html[data-style=mono] .opt.good kbd{color:var(--paper)}
+html[data-style=mono] .opt.wrong{background:none;box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink3);text-decoration:line-through}
+html[data-style=mono] .tile.in{background:var(--card2)}
+html[data-style=mono] .line-slots{background:none;border-bottom:1px solid var(--line2)}
+html[data-style=mono] .line-slots .ph{font:400 15px/1.6 var(--ft)}
+html[data-style=mono] .write{box-shadow:none;border-radius:0;background:none;border-bottom:1px solid var(--line2)}
+html[data-style=mono] .write::before{display:none}
+html[data-style=mono] .write::after{height:1.5px}
+html[data-style=mono] .write .field{padding-left:0;font-size:22px;font-weight:500;letter-spacing:-.02em}
+html[data-style=mono] .hint{background:none;border-left:1.5px solid var(--ink);border-radius:0;padding:2px 0 2px 14px}
+html[data-style=mono] .mic{border-radius:50%;box-shadow:none}
+html[data-style=mono] .mic.rec{box-shadow:0 0 0 6px var(--line2)}
+html[data-style=mono] .feedback{box-shadow:none;border-top:1px solid var(--ink)}
+html[data-style=mono] .feedback.ok{background:var(--ink);color:var(--paper)}
+html[data-style=mono] .feedback.ok h3,html[data-style=mono][data-theme=dark] .feedback.ok h3{color:var(--paper)}
+html[data-style=mono] .feedback.ok .muted{color:var(--ink3)}
+html[data-style=mono] .feedback.ok #nextBtn{background:var(--paper);color:var(--ink)}
+html[data-style=mono] .feedback.bad h3,html[data-style=mono][data-theme=dark] .feedback.bad h3{color:var(--ink)}
+html[data-style=mono] .feedback.bad #nextBtn{background:var(--ink);color:var(--paper)}
+html[data-style=mono] .feedback h3{font-weight:600;font-size:19px}
+html[data-style=mono] .feedback h3 svg{stroke-width:2;width:20px;height:20px}
+html[data-style=mono] .feedback mark,html[data-style=mono][data-theme=dark] .feedback mark{color:var(--ink);text-decoration:line-through;text-decoration-thickness:1.5px}
+html[data-style=mono] .feedback .sol b{font-weight:600}
+html[data-style=mono] .sticker{display:none}
+html[data-style=mono] .stat{background:none;box-shadow:none;border-radius:0;align-items:flex-start;padding:16px 0 0;border-top:1px solid var(--ink);min-width:84px}
+html[data-style=mono] .stat::before{display:none}
+html[data-style=mono] .stat b{font-size:30px}
+html[data-style=mono] .stat .k{font:500 10.5px/1.2 var(--fn);text-transform:uppercase;letter-spacing:.08em}
+html[data-style=mono] .stats{gap:22px}
+
+/* Spiele */
+html[data-style=mono] .games{gap:0;border-top:1px solid var(--line)}
+html[data-style=mono] .game{background:none;box-shadow:none;border-radius:0;border-bottom:1px solid var(--line);padding:20px 0;gap:18px}
+html[data-style=mono] .game:active{transform:none;opacity:.55}
+html[data-style=mono] .g-art{width:24px;height:24px}
+html[data-style=mono] .g-art>.wc{display:none}
+html[data-style=mono] .g-art .i,html[data-style=mono] .game:nth-child(3) .g-art .i{position:static;width:24px;height:24px;color:var(--ink);stroke-width:1.6}
+html[data-style=mono] .g-t b{font-weight:500;font-size:17px;letter-spacing:-.02em}
+html[data-style=mono] .g-t em{font:500 11px/1.2 var(--fn);font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-top:5px}
+html[data-style=mono] .g-top h2{font-size:17px;font-weight:500}
+html[data-style=mono] .g-hud{font-size:20px}
+html[data-style=mono] .m-back{box-shadow:none;background:var(--card2)}
+html[data-style=mono] .m-back svg{display:none}
+html[data-style=mono] .m-front{box-shadow:inset 0 0 0 1.5px var(--ink)}
+html[data-style=mono] .m-card.good .m-front{background:var(--ink);color:var(--paper);box-shadow:none}
+html[data-style=mono] .drop svg path{fill:var(--ink)}
+html[data-style=mono] .drop svg path:nth-child(2),html[data-style=mono] .drop svg path:nth-child(3){display:none}
+html[data-style=mono] .drop span{color:var(--paper);font-weight:500}
+html[data-style=mono] .puddle{height:1px;bottom:0;opacity:1;background:var(--line2);border-radius:0}
+html[data-style=mono] .b-card{box-shadow:inset 0 0 0 1px var(--line2);border-radius:14px}
+html[data-style=mono] .b-card b{font-weight:600;letter-spacing:-.04em}
+html[data-style=mono] .b-card i,html[data-style=mono] .combo,html[data-style=mono] .msg.sys{font:500 11.5px/1.2 var(--fn);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2)}
+html[data-style=mono] .s-mean{font-weight:600;letter-spacing:-.04em}
+html[data-style=mono] .s-slots i{border-bottom-width:1px;font-weight:500}
+
+/* Anruf, Upload, Vokabeln, Profil */
+html[data-style=mono] .msg{box-shadow:inset 0 0 0 1px var(--line2);background:none;border-radius:14px 14px 14px 4px}
+html[data-style=mono] .msg.me{background:var(--ink);color:var(--paper);box-shadow:none;border-radius:14px 14px 4px 14px}
+html[data-style=mono] .msg.sys{box-shadow:none}
+html[data-style=mono] .live-dot{background:var(--ink)}
+html[data-style=mono] .dropzone{border:1px dashed var(--ink3);border-radius:14px}
+html[data-style=mono] .dropzone b{font-weight:500;font-size:18px}
+html[data-style=mono] .scan-page{box-shadow:inset 0 0 0 1px var(--line2);transform:none;filter:grayscale(1)}
+html[data-style=mono] .scan-line{background:none;border-bottom:1px solid var(--ink);opacity:1}
+html[data-style=mono] .rv-row .field{background:none;box-shadow:inset 0 -1px 0 var(--line2)}
+html[data-style=mono] .rv-g{font:500 11.5px/1.3 var(--fn);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2);margin:26px 0 4px}
+html[data-style=mono] .rv-row.dup .field{background:none;box-shadow:inset 0 -1px 0 var(--line);color:var(--ink3)}html[data-style=mono] .rv-row .field:focus{box-shadow:inset 0 -1.5px 0 var(--ink)}
+html[data-style=mono] .checkl span{border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink3);background-color:transparent;width:24px;height:24px}
+html[data-style=mono] .checkl input:checked+span{background-color:var(--ink);background-size:15px}
+html[data-style=mono][data-theme=dark] .checkl input:checked+span{filter:invert(1)}
+html[data-style=mono] .search{box-shadow:inset 0 -1px 0 var(--line2);background:none;border-radius:0;padding:0}
+html[data-style=mono] .search input{font-weight:400}
+html[data-style=mono] .vdeck{background:none;box-shadow:none;border-radius:0;border-bottom:1px solid var(--line);margin:0}
+html[data-style=mono] .vdeck-head{padding:18px 0}
+html[data-style=mono] .vdeck-head .u-t b{font-weight:500}
+html[data-style=mono] .mini-meter{height:2px;border-radius:0}
+html[data-style=mono] .vdeck-body{padding:0 0 12px}
+html[data-style=mono] .vdeck-acts{padding:0 0 10px}
+html[data-style=mono] .vrow{border-top:1px solid var(--line);border-radius:0;padding:12px 0}
+html[data-style=mono] .vrow b{font-weight:500}
+html[data-style=mono] .lvl{border-radius:50%;width:8px;height:8px;background:none;box-shadow:inset 0 0 0 1px var(--ink3)}
+html[data-style=mono] .lvl[data-l="0"],html[data-style=mono] .lvl[data-l="1"]{background:none;box-shadow:inset 0 0 0 1px var(--ink)}
+html[data-style=mono] .lvl[data-l="2"],html[data-style=mono] .lvl[data-l="3"]{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%);box-shadow:inset 0 0 0 1px var(--ink)}
+html[data-style=mono] .lvl[data-l="4"],html[data-style=mono] .lvl[data-l="5"]{background:var(--ink)}
+html[data-style=mono] .set{padding:20px 0 0}
+html[data-style=mono] .sheet{box-shadow:none;border-radius:16px 16px 0 0;border-top:1px solid var(--line2)}
+html[data-style=mono] .sheet .grab{height:3px;width:36px}
+html[data-style=mono] .toast{box-shadow:none;font-weight:500}
+html[data-style=mono] .mascot-fallback .mf-leg{stroke:var(--ink);stroke-width:3.2}
+html[data-style=mono] .mascot-fallback .mf-body{fill:var(--paper);stroke:var(--ink);stroke-width:3.2}
+html[data-style=mono] .mascot-fallback .mf-eye{fill:var(--paper);stroke:var(--ink);stroke-width:2.2}
+html[data-style=mono] .mascot-fallback .mf-bow{fill:var(--paper);stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round}
+html[data-style=mono] .mascot-fallback circle:not(.mf-eye):not(.mf-bow){fill:var(--ink)}
+html[data-style=mono] .mascot-fallback path:not(.mf-leg):not(.mf-bow){stroke:var(--ink)}
+html[data-style=mono] .n-lab,html[data-style=mono] .n-start{font-family:var(--ft)}
+
+@media (hover:hover){
+  html[data-style=mono] .btn:hover:not(:disabled):not(:active){transform:none;box-shadow:none;opacity:.82}
+  html[data-style=mono] .btn.ghost:hover:not(:disabled):not(:active){box-shadow:inset 0 0 0 1px var(--ink);opacity:1}
+  html[data-style=mono] .plan a:hover,html[data-style=mono] .quick a:hover,html[data-style=mono] .game:hover,html[data-style=mono] .opt:hover,html[data-style=mono] .round:hover:not(:disabled){transform:none}
+  html[data-style=mono] .plan a:hover b,html[data-style=mono] .game:hover b,html[data-style=mono] .tl-row:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+  html[data-style=mono] .opt:hover:not(.good){box-shadow:inset 0 0 0 1px var(--ink)}
+  html[data-style=mono] .chip:hover:not(.on){background:none;box-shadow:inset 0 0 0 1px var(--ink)}
+  html[data-style=mono] .vrow:hover{background:none}
+}
+@media (min-width:900px){
+  html[data-style=mono] .tabs{border-top:0;border-right:1px solid var(--line);padding:34px 26px}
+  html[data-style=mono] .tabs a[data-tab]{font-weight:400;font-size:15px;height:42px;padding:0 4px;color:var(--ink2)}
+  html[data-style=mono] .tabs a.on{color:var(--ink);font-weight:500}
+  html[data-style=mono] .tabs a[data-tab]:hover:not(.on){background:none;color:var(--ink)}
+  html[data-style=mono] .tabs .blob{left:26px;right:auto;width:1.5px;height:18px!important;margin:12px 0 0 -12px;border-radius:0;box-shadow:none;background:var(--ink)}
+  html[data-style=mono] .tabs .brand{font-size:24px;margin:0 0 30px 4px}
+  html[data-style=mono] .main-go{width:auto;height:44px;border-radius:var(--r);margin:0 0 22px;align-self:stretch;font-weight:500;font-size:15px}
+  html[data-style=mono] .main-go svg{width:16px;height:16px}
+  html[data-style=mono] .tabs .side-foot{background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--line);padding:18px 4px 0;font-weight:400}
+  html[data-style=mono] .sheet{border:1px solid var(--line2);border-radius:16px}
+  html[data-style=mono] .cols{gap:0 72px}
+  html[data-style=mono] .games{grid-template-columns:1fr 1fr;column-gap:56px}
+}
+
+html[data-style=mono] .hw-t .due{font:500 11px/1.4 var(--fn);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}html[data-style=mono] .hw-t .due .i{display:none}
+
+html[data-style=mono]{--on:var(--acc-ink);--wash:none;--streak:none}
+html[data-style=mono] .bign{padding:0;gap:8px;font:500 10.5px/1.3 var(--fn);text-transform:uppercase;letter-spacing:.08em}
+html[data-style=mono] .bign::before,html[data-style=mono] .bign::after{display:none}
+html[data-style=mono] .bign b{font-size:46px;letter-spacing:-.05em}
+html[data-style=mono] .feedback.ok #nextBtn,html[data-style=mono] .feedback.bad #nextBtn{box-shadow:none}
+html[data-style=mono] .kicker.long{font:400 13.5px/1.45 var(--ft);text-transform:none;letter-spacing:0}
+html[data-style=mono] .main-go::before{display:none}
+@media (max-width:899px){
+  html[data-style=mono] .main-go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:76px;height:50px;padding:0}
+  html[data-style=mono] .main-go svg{width:17px;height:17px}
+  html[data-style=mono] .main-go span{position:static;transform:none;display:block;font:500 10px/1 var(--ft);color:inherit;letter-spacing:.01em}
+}
