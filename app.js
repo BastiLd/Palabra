@@ -437,7 +437,7 @@ function vMe(v) {
       <span>KI-Gespräch und Tipps</span><b>${yes(has.sample)}</b>
       <span>Vorlesen</span><b>${canSay() ? 'bereit' : 'hier nicht verfügbar'}</b>
       <span>Mikrofon</span><b>${yes(has.dictation)}</b></div>
-      <p class="muted small">Am iPhone gibt es in dieser Ansicht kein Mikrofon. Sprechübungen bewertest du dort selbst, im Anruf tippst du oder wählst einen Vorschlag.</p>
+      ${has.dictation ? '' : '<p class="muted small">Dieser Browser kann hier keine Sprache erkennen. Sprechübungen bewertest du dann selbst, im Anruf tippst du oder wählst einen Vorschlag.</p>'}
     </div></section>
     <section class="block"><h3 class="sec">Daten</h3><div class="card set">
       ${hid ? `<button class="btn ghost" id="mRestore">${hid} ausgeblendete ${hid === 1 ? 'Einheit' : 'Einheiten'} zurückholen</button>` : ''}

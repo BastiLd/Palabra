@@ -11,7 +11,7 @@ export function vCall(v, ctx) {
   let ctrl = null, timer = 0, live = false, mic = null;
   ctx.cleanup(() => { live = false; ctrl && ctrl.abort(); clearInterval(timer); stopSay(); mic && mic.stop(); fx.mascot.talk(false); document.body.classList.remove('focus'); });
   ctx.cleanup(onCaps(() => { const n = $('#callNote', v); if (n) n.textContent = note(); }));
-  const note = () => has.sample === false ? 'Die KI ist in dieser Ansicht nicht freigegeben. Ich spiele dir ein vorbereitetes Gespräch vor, damit du den Ablauf siehst.' : has.dictation ? 'Du kannst tippen, einen Vorschlag wählen oder ins Mikrofon sprechen.' : 'Du antwortest per Tippen oder wählst einen Vorschlag. Das Mikrofon gibt es in dieser Ansicht nur am PC in Chrome oder Edge.';
+  const note = () => has.sample === false ? 'Die KI ist in dieser Ansicht nicht freigegeben. Ich spiele dir ein vorbereitetes Gespräch vor, damit du den Ablauf siehst.' : has.dictation ? 'Du kannst tippen, einen Vorschlag wählen oder ins Mikrofon sprechen.' : 'Du antwortest per Tippen oder wählst einen Vorschlag. Dieser Browser kann hier keine Sprache erkennen.';
 
   function lobby() {
     const scenes = CALL_SCENES[callLang] || CALL_SCENES.es; if (!scenes.some(s => s[0] === scene)) scene = scenes[0][0];

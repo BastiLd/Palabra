@@ -358,7 +358,7 @@ const EX = {
     const lang = course(it.deck.course).lang, c = it.card, text = speakable(c.f); let heard = '', session = null, rated = null;
     const mic = has.dictation;
     box.innerHTML = `<p class="ex-title">Sprich es laut nach</p>${coach(mic ? 'Hör erst zu. Dann drück auf das Mikro und sprich nach.' : 'Hör zu und sprich es laut nach. Danach sagst du mir, wie es geklappt hat.')}<div class="word ${text.length > 22 ? 'long' : ''}">${sayBtn(text, lang)}<span>${esc(text)}</span></div><p class="muted center">${esc(c.b)}</p>
-      ${mic ? `<button class="mic" id="mic" aria-label="Aufnahme starten">${ic('mic')}</button><p class="heard" id="heard" aria-live="polite"></p>` : `<div class="self"><button class="btn ghost" data-r="0">Nochmal üben</button><button class="btn green" data-r="1">Hat geklappt</button></div><p class="note">Am iPhone gibt es in dieser Ansicht kein Mikrofon. Darum bewertest du dich hier selbst.</p>`}`;
+      ${mic ? `<button class="mic" id="mic" aria-label="Aufnahme starten">${ic('mic')}</button><p class="heard" id="heard" aria-live="polite"></p>` : `<div class="self"><button class="btn ghost" data-r="0">Nochmal üben</button><button class="btn green" data-r="1">Hat geklappt</button></div><p class="note">Dieser Browser kann hier keine Sprache erkennen. Darum bewertest du dich selbst.</p>`}`;
     setTimeout(() => { const b = $('.say', box); if (b && b.isConnected) say(text, { lang, rate: S.prefs.rate, btn: b }); }, 400);
     if (mic) {
       const btn = $('#mic', box), out = $('#heard', box);
