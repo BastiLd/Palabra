@@ -7,6 +7,7 @@ import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
 import { vUpload, parseLines } from './upload.js';
 import { vCall } from './call.js';
+import { vGram } from './grammar.js';
 
 const view = $('#view'), root = document.documentElement;
 initCaps(); initSheet(); initMicro();
@@ -69,7 +70,7 @@ onSync(updSync);
 
 /* ---------- Navigation ---------- */
 const GAME_IDS = GAMES.map(g => g.id);
-const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe };
+const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram };
 GAME_IDS.forEach(id => routes[id] = vGames);
 const route = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : 'heute';
 const moodFor = n => n === 'anruf' ? 'call' : n === 'lektion' ? 'focus' : (n === 'spiele' || GAME_IDS.includes(n)) ? 'play' : 'calm';
@@ -156,6 +157,7 @@ function vHome(v) {
   if (st.due) todo.push({ id: 'review', icon: 'repeat', t: 'Wiederholen', s: `${st.due} ${st.due === 1 ? 'Karte ist' : 'Karten sind'} heute fällig`, go: 'review' });
   todo.push({ id: 'game', icon: 'game', t: `Spiel: ${game.name}`, s: game.sub, href: '#' + game.id });
   if (c.kind === 'lang') todo.push({ id: 'call', icon: 'phone', t: 'Kurz telefonieren', s: 'Zwei Minuten sprechen üben', href: '#anruf' });
+  if (cid === 'es') todo.push({ id: 'gram', icon: 'abc', t: 'Verben konjugieren', s: 'tener, ser, estar, -ar/-er/-ir, mi/su, gustar', href: '#verben' });
   v.innerHTML = `
   <section class="hero">
     <div class="hello">
@@ -185,7 +187,7 @@ function vHome(v) {
     <div class="plan">${todo.map(x => `<a ${x.href ? `href="${x.href}"` : `href="#lektion" data-go="${x.go}"`} class="${isDone(x.id) ? 'done' : ''}"><span class="p-ic">${ic(isDone(x.id) ? 'check' : x.icon)}</span><span class="p-t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${ic('back', 'chev')}</a>`).join('')}</div>
   </section>
   <section class="block">
-    <div class="quick"><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a></div>
+    <div class="quick"><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
   </section>
   </div><div class="col-b">
   <section class="block week-box">

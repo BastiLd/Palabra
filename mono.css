@@ -284,3 +284,6 @@ html[data-style=mono] .main-go::before{display:none}
   html[data-style=mono] .main-go svg{width:17px;height:17px}
   html[data-style=mono] .main-go span{position:static;transform:none;display:block;font:500 10px/1 var(--ft);color:inherit;letter-spacing:.01em}
 }
+html[data-style=mono] .gtopic,html[data-style=mono] .g-scroll{box-shadow:none;border:1px solid var(--line2);background-image:none}
+html[data-style=mono] .gt-dot{width:10px;height:10px;border-radius:50%;background:var(--ink);box-shadow:none}
+html[data-style=mono] .gt-t b,html[data-style=mono] .g-th b,html[data-style=mono] .g-table td b,html[data-style=mono] .g-q b{font-family:var(--fh);font-weight:600}

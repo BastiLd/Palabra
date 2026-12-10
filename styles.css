@@ -693,3 +693,44 @@ body.focus .toast{bottom:auto}
 .new-badge{display:inline-block;margin-bottom:6px;padding:4px 8px 3px;border-radius:4px;background:var(--acc);color:var(--acc-ink);font:800 11.5px/1 var(--fh);letter-spacing:.08em;text-transform:uppercase}
 .say-b .peek{display:block;margin-top:8px;padding:0;text-align:left;font:600 14.5px/1.35 var(--ft);color:var(--ink2);text-decoration:underline dotted;text-underline-offset:4px}
 .say-b .peek[aria-expanded=true]{color:var(--ink);text-decoration:none;font-weight:700}
+/* ---------- Verben & Grammatik ---------- */
+.quick a:nth-child(3){grid-column:1/-1}
+.gram-tile{margin-bottom:14px}
+#gMix{margin-bottom:18px}
+.gtopics{display:grid;gap:12px}
+@media (min-width:720px){.gtopics{grid-template-columns:1fr 1fr}}
+.gtopic{display:flex;align-items:center;gap:14px;padding:15px 16px;text-align:left;background:var(--card);background-image:var(--grain);background-size:128px;border-radius:var(--r2);box-shadow:0 4px 0 var(--depth);transition:transform .09s,box-shadow .09s}
+.gtopic:active{transform:translateY(4px);box-shadow:0 0 0 var(--depth)}
+.gt-dot{flex:none;width:40px;height:40px;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;background:var(--u);box-shadow:inset 0 -5px 0 var(--u-d)}
+.gt-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.gt-t b{font:800 17px/1.2 var(--fh)}.gt-t small{color:var(--ink2);font-size:13.5px;line-height:1.3}
+.gt-p{flex:none;display:flex;align-items:baseline;gap:1px}.gt-p b{font-size:22px}.gt-p small{color:var(--ink2);font-weight:700}.gt-p em{font:700 12px/1 var(--fh);text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);font-style:normal}
+.g-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;font-weight:700;color:var(--ink2)}.g-back .i{width:18px;height:18px}
+.g-learn{display:grid;gap:14px;margin-bottom:20px}
+.g-table{padding:16px 18px}
+.g-th{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.g-th b{font:800 18px/1.2 var(--fh)}.g-th .link{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:14px}.g-th .link .i{width:17px;height:17px}
+.g-table table{width:100%;border-collapse:collapse}
+.g-table tr+tr{border-top:1px dashed var(--line2)}
+.g-table th{width:34%;padding:9px 6px 9px 0;text-align:left;font:600 14.5px/1.3 var(--ft);color:var(--ink2)}
+.g-table td{padding:9px 6px;font-size:15px}.g-table td b{font:800 18px/1.2 var(--fh)}
+.g-table td.de{color:var(--ink2);font-size:13.5px}.g-table td.sy{width:44px;text-align:right}
+.g-note{margin-top:10px;font-size:14px;line-height:1.5;color:var(--ink2)}.g-note b{color:var(--ink)}
+.g-scroll{overflow-x:auto;background:var(--card);border-radius:var(--r2);box-shadow:0 4px 0 var(--depth);padding:8px}
+.g-big{border-collapse:collapse;min-width:640px;width:100%}.g-big th,.g-big td{padding:8px 9px;text-align:left;font-size:14.5px}
+.g-big thead th{font:800 14px/1.2 var(--fh);vertical-align:bottom}.g-big thead small{display:block;font:500 12px/1.3 var(--ft);color:var(--ink2)}
+.g-big tbody th{color:var(--ink2);font-weight:600}.g-big tbody td{font-weight:700}.g-big tbody tr+tr{border-top:1px dashed var(--line2)}
+.g-acts{display:flex;gap:12px;flex-wrap:wrap}.g-acts .btn{flex:1 1 200px}
+.g-run{display:flex;flex-direction:column;min-height:calc(100dvh - 40px);max-width:640px;margin:0 auto;gap:20px}
+.g-run-t{font:800 16px/1 var(--fh)}
+.g-run .l-foot{margin-top:auto}
+.g-fill h2{margin-bottom:2px}.g-fill .muted{margin-bottom:14px}
+.g-row{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:6px 12px;margin-bottom:10px}
+.g-row span{font-weight:700;color:var(--ink2)}
+.g-row .field{min-height:48px;font-size:17px}
+.g-row.good .field{box-shadow:inset 0 0 0 2px var(--ok)}.g-row.bad .field{box-shadow:inset 0 0 0 2px var(--bad)}
+.g-fix{grid-column:2;font:700 14px/1.3 var(--ft);font-style:normal;color:var(--bad)}.g-row.good .g-fix{color:var(--ink2)}
+.g-q{display:flex;flex-direction:column;gap:6px;margin:6px 0 18px}.g-q b{font:800 clamp(28px,8vw,38px)/1.1 var(--fh);letter-spacing:-.02em}.g-q small{font-size:15px;color:var(--ink2)}
+.g-drill .write .field{min-height:54px;font-size:19px}
+.g-res{min-height:28px;margin-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
+.g-res.good{color:var(--ok-d)}.g-res.bad{color:var(--bad)}.g-res .i{width:20px;height:20px}
+.g-drill.g-good .g-q b{animation:pop .45s ease}
+.g-run .l-foot{display:flex;gap:10px}.g-run .l-foot .btn:last-child{flex:1}

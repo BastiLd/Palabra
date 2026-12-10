@@ -61,6 +61,7 @@ export function vGames(v, ctx, name) {
 function hub(v) {
   const c = course(), nx = nextLesson(c.id), n = pool(4).length;
   v.innerHTML = `<section class="page-head"><p class="kicker long">${n >= 4 ? `Gespielt wird mit ${nx ? '„' + esc(nx.deck.title) + '“ und allem, was du schon kannst' : 'allem, was du schon kannst'}` : 'Für diesen Kurs fehlen noch Wörter'}</p><h1>Spie<span class="swash">le</span></h1></section>
+    ${c.id === 'es' ? `<a class="game gram-tile" href="#verben" style="--u:#43c6c0;--u-d:#21857f"><span class="g-art">${blot(97, { size: 92, color: '#43c6c0', edge: '#21857f', ink: 'currentColor' })}${ic('abc')}</span><span class="g-t"><b>Verben &amp; Grammatik</b><small>tengo, tienes … soy, estoy … mi, su … me gusta</small><em>Konjugieren, ausfüllen, üben</em></span></a>` : ''}
     <div class="games">${GAMES.map((g, i) => { const b = S.best[g.id]; return `<a class="game" href="#${g.id}" data-tilt style="--u:${g.col[0]};--u-d:${g.col[1]}"><span class="g-art">${blot(31 + i * 7, { size: 92, color: g.col[0], edge: g.col[1], ink: 'currentColor' })}${ic(g.icon)}</span><span class="g-t"><b>${g.name}</b><small>${g.sub}</small><em>${b == null ? 'Noch kein Rekord' : (g.lower ? 'Bestwert ' : 'Rekord ') + fmtScore(g, b)}</em></span></a>`; }).join('')}</div>`;
 }
 
