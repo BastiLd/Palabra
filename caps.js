@@ -225,16 +225,16 @@ function webEngine(fire) {
     start(o = {}) {
       return new Promise((res, rej) => {
         try { rec && rec.abort(); } catch { }
-        const r = rec = new SR(); let why = '', got = false;
+        const r = rec = new SR(); let why = '', got = false, lastPart = '';
         r.lang = LANGS[o.language] || o.language || 'es-ES'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
         r.onstart = () => { fire('s', { state: 'listening' }); res(); };
         r.onresult = ev => {
           let part = '';
           for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) { got = true; fire('f', { text: x[0].transcript }); } else part += x[0].transcript; }
-          if (part) fire('p', { text: part });
+          if (part) { lastPart = part; fire('p', { text: part }); }
         };
         r.onerror = ev => { why = ev.error === 'not-allowed' ? 'not_granted' : ev.error === 'language-not-supported' ? 'unavailable' : ev.error === 'no-speech' || ev.error === 'aborted' ? '' : 'web_failed'; };
-        r.onend = () => { if (rec === r) rec = null; fire('s', { state: 'idle', reason: why || undefined, web: true, got }); };
+        r.onend = () => { if (rec === r) rec = null; if (!got && lastPart.trim()) { got = true; why = ''; fire('f', { text: lastPart.trim() }); } fire('s', { state: 'idle', reason: why || undefined, web: true, got }); };
         fire('s', { state: 'starting' });
         try { r.start(); } catch { rej({ code: 'upstream_error' }); }
       });

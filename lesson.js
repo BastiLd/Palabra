@@ -385,7 +385,7 @@ const EX = {
     return { strong: true, hints: () => [c.ex || 'Achte auf Akzente und Großschreibung.', 'Anfang: ' + initials(c.b)], check: () => { const r = judge(inp.value, c, { qa: true, strict: true }); return { ...r, given: r.ok ? '' : inp.value }; } };
   },
   speak(box, api, it) {
-    const lang = course(it.deck.course).lang, c = it.card, text = speakable(c.f); let heard = '', session = null, rated = null;
+    const lang = course(it.deck.course).lang, c = it.card, text = speakable(c.f); let heard = '', pend = '', session = null, rated = null;
     const mic = has.dictation;
     box.innerHTML = `<p class="ex-title">Sprich es laut nach</p>${coach(mic ? 'Hör erst zu. Dann drück auf das Mikro und sprich nach.' : 'Hör zu und sprich es laut nach. Danach sagst du mir, wie es geklappt hat.')}<div class="word ${text.length > 22 ? 'long' : ''}">${sayBtn(text, lang)}<span>${esc(text)}</span></div><p class="muted center">${esc(c.b)}</p>
       ${mic ? `<button class="mic" id="mic" aria-label="Aufnahme starten">${ic('mic')}</button><p class="heard" id="heard" aria-live="polite"></p>` : `<div class="self"><button class="btn ghost" data-r="0">Nochmal üben</button><button class="btn green" data-r="1">Hat geklappt</button></div><p class="note">Dieser Browser kann hier keine Sprache erkennen. Darum bewertest du dich selbst.</p>`}${cantBtn('speak')}`;
@@ -396,14 +396,15 @@ const EX = {
       btn.onclick = () => {
         if (session) { stop(); return; }
         stopSay(); heard = ''; out.textContent = 'Ich höre zu …';
-        session = dictate({ lang, onPartial: t => { out.textContent = (heard + ' ' + t).trim() || 'Ich höre zu …'; }, onFinal: t => { heard = (heard + t).trim(); out.textContent = heard; api.ready(true); if (plain(heard).length >= plain(text).length * .8) stop(); },
-          onState: (st, why) => { btn.classList.toggle('rec', st === 'listening' || st === 'starting'); if (st === 'idle') { session && session.off(); session = null; if (why === 'not_granted') { out.textContent = 'Mikrofon nicht erlaubt. Du kannst die Übung überspringen.'; api.ready(true); } else if (why === 'unavailable') { out.textContent = 'Diktat ist für diese Sprache gerade nicht verfügbar.'; api.ready(true); } else if (why && why.startsWith('ai_')) { out.textContent = aiMsg({ code: why.slice(3), reason: 'gemini' }) || 'Das habe ich nicht verstanden. Tipp nochmal auf das Mikro.'; } else if (!heard) out.textContent = 'Nichts gehört. Tipp nochmal auf das Mikro.'; } } });
+        pend = ''; session = dictate({ lang, onPartial: t => { out.textContent = (heard + ' ' + t).trim() || 'Ich höre zu …'; if (t && t !== '…') { pend = t; api.ready(true); } }, onFinal: t => { pend = ''; heard = (heard + ' ' + t).trim(); out.textContent = heard; api.ready(true); if (plain(heard).length >= plain(text).length * .8) stop(); },
+          onState: (st, why) => { btn.classList.toggle('rec', st === 'listening' || st === 'starting'); if (st === 'idle') { session && session.off(); session = null; if (!heard && pend) { heard = pend.trim(); out.textContent = heard; api.ready(true); } if (heard) return; if (why === 'not_granted') { out.textContent = 'Mikrofon nicht erlaubt. Du kannst die Übung überspringen.'; api.ready(true); } else if (why === 'unavailable') { out.textContent = 'Diktat ist für diese Sprache gerade nicht verfügbar.'; api.ready(true); } else if (why && why.startsWith('ai_')) { out.textContent = aiMsg({ code: why.slice(3), reason: 'gemini' }) || 'Das habe ich nicht verstanden. Tipp nochmal auf das Mikro.'; } else if (!heard) out.textContent = 'Nichts gehört. Tipp nochmal auf das Mikro.'; } } });
         if (!session) { out.textContent = 'Das Mikrofon ist hier nicht verfügbar.'; api.ready(true); }
       };
     } else box.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rated = b.dataset.r === '1'; api.done({ ok: rated, skip: !rated, quiet: !rated, sol: '' }); });
     return {
       noCheck: !mic, strong: false,
       check: () => {
+        if (!heard && pend) heard = pend.trim(); if (session) { session.off(); session.stop(); session = null; }
         if (!heard) return { ok: true, skip: true, quiet: true };
         const tw = plain(text).split(' '), hw = plain(heard).split(' '); const hit = tw.filter(w => hw.includes(w)).length, score = Math.round(hit / tw.length * 100);
         return { ok: score >= 60, note: `Verstanden habe ich: „${heard}“. ${score} % der Wörter passen.`, sol: score >= 60 ? '' : text };
