@@ -168,7 +168,7 @@ export function vUpload(v, ctx) {
   const freeUrls = () => { urls.forEach(u => { try { URL.revokeObjectURL(u); } catch { } }); urls = []; };
   ctx.cleanup(() => { ctrl && ctrl.abort(); freeUrls(); removeEventListener('paste', onPaste); });
   ctx.cleanup(onCaps(() => { const el = $('#aiState', v); if (el) el.innerHTML = aiState(); }));
-  const aiState = () => has.sample === false ? `<p class="note warn">${ic('bulb')}<span>Die KI-Erkennung ist in dieser Ansicht nicht freigegeben. Du kannst trotzdem Text einfügen oder das Beispielblatt ausprobieren.</span></p>` : '';
+  const aiState = () => has.sample === false ? `<p class="note warn">${ic('bulb')}<span>Damit die KI deine Blätter lesen kann, trag unter <a href="#ich">Profil</a> deinen Gemini-Schlüssel ein. Bis dahin kannst du Text einfügen oder das Beispielblatt ausprobieren.</span></p>` : '';
 
   function start() {
     busy = false; freeUrls(); mood('calm');
@@ -233,7 +233,7 @@ export function vUpload(v, ctx) {
     if (files.some(f => /\.goodnotes$/i.test(f.name))) { toast('GoodNotes-Dateien lassen sich nicht direkt lesen. Exportiere das Dokument in GoodNotes als PDF.', 5000); files = files.filter(f => !/\.goodnotes$/i.test(f.name)); }
     files = files.filter(f => /^image\//.test(f.type) || f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
     if (!files.length) { toast('Bitte wähle ein Foto oder eine PDF-Datei.'); return; }
-    if (has.sample === false) { toast('Die KI-Erkennung ist hier nicht verfügbar. Füge den Text ein oder probier das Beispielblatt.', 5000); return; }
+    if (has.sample === false) { toast('Die KI ist noch nicht eingerichtet. Trag unter Profil deinen Gemini-Schlüssel ein.', 5000); return; }
     work('Ich bereite die Seiten vor …', 'Das passiert noch auf deinem Gerät.', '<img alt="">');
     { const f0 = files[0], pg = $('.scan-page', v); if (/^image\//.test(f0.type)) { const u = URL.createObjectURL(f0); urls.push(u); $('img', pg).src = u; } else pg.classList.add('blank'); }
     const note = [], pages = []; ctrl = new AbortController(); const my = ctrl;

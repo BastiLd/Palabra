@@ -66,12 +66,23 @@ export const CALL_SCENES = {
   en: [['cafe', 'Ordering at a café', 'You are a waiter in a café in London. The learner is a guest.'], ['weg', 'Asking the way', 'You are a passer-by in London. The learner is looking for the way.'], ['small', 'Small talk', 'You are getting to know each other: name, hobbies, school.'], ['frei', 'Free talk', 'A relaxed chat about the day.']]
 };
 // Vorgespieltes Gespräch, falls die KI in dieser Ansicht nicht erreichbar ist.
-export const CALL_DEMO = [
-  { who: 'ai', es: '¡Hola! Bienvenido al Café Tinta. ¿Qué te pongo?', de: 'Hallo! Willkommen im Café Tinta. Was darf es sein?' },
-  { who: 'me', opts: ['Un café con leche, por favor.', 'Quiero un zumo de naranja.', '¿Tienen té?'] },
-  { who: 'ai', es: '¡Claro! ¿Algo para comer? Hoy tenemos tarta de chocolate.', de: 'Klar! Etwas zu essen? Heute gibt es Schokoladentorte.' },
-  { who: 'me', opts: ['Sí, una porción, por favor.', 'No, gracias. Solo la bebida.', '¿Es muy dulce?'] },
-  { who: 'ai', es: 'Perfecto. Son cuatro euros cincuenta. ¿Pagas con tarjeta?', de: 'Perfekt. Das macht 4,50 €. Zahlst du mit Karte?' },
-  { who: 'me', opts: ['Sí, con tarjeta.', 'No, en efectivo.', '¿Me trae la cuenta?'] },
-  { who: 'ai', es: '¡Muy bien! Hablas genial. ¡Hasta luego!', de: 'Sehr gut! Du sprichst super. Bis später!' }
-];
+export const CALL_DEMO = {
+  es: [
+    { t: '¡Hola! Bienvenido al Café Tinta. ¿Qué te pongo?', de: 'Hallo! Willkommen im Café Tinta. Was darf es sein?' },
+    { opts: ['Un café con leche, por favor.', 'Quiero un zumo de naranja.', '¿Tienen té?'] },
+    { t: '¡Claro! ¿Algo para comer? Hoy tenemos tarta de chocolate.', de: 'Klar! Etwas zu essen? Heute gibt es Schokoladentorte.' },
+    { opts: ['Sí, una porción, por favor.', 'No, gracias. Solo la bebida.', '¿Es muy dulce?'] },
+    { t: 'Perfecto. Son cuatro euros cincuenta. ¿Pagas con tarjeta?', de: 'Perfekt. Das macht 4,50 €. Zahlst du mit Karte?' },
+    { opts: ['Sí, con tarjeta.', 'No, en efectivo.', '¿Me trae la cuenta?'] },
+    { t: '¡Muy bien! Hablas genial. ¡Hasta luego!', de: 'Sehr gut! Du sprichst super. Bis später!' }
+  ],
+  en: [
+    { t: 'Hi! Welcome to Café Tinta. What can I get you?', de: 'Hallo! Willkommen im Café Tinta. Was darf es sein?' },
+    { opts: ['A hot chocolate, please.', 'I would like an orange juice.', 'Do you have tea?'] },
+    { t: 'Sure! Anything to eat? We have chocolate cake today.', de: 'Klar! Etwas zu essen? Heute gibt es Schokoladenkuchen.' },
+    { opts: ['Yes, one piece, please.', 'No, thanks. Just the drink.', 'Is it very sweet?'] },
+    { t: 'Great. That is four pounds fifty. Are you paying by card?', de: 'Super. Das macht 4,50 Pfund. Zahlst du mit Karte?' },
+    { opts: ['Yes, by card.', 'No, in cash.', 'Can I have the bill?'] },
+    { t: 'Very good! Your English is great. Bye!', de: 'Sehr gut! Dein Englisch ist super. Tschüss!' }
+  ]
+};

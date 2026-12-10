@@ -1,7 +1,7 @@
 // palabra: persönliche Lern-App. Diese Datei verbindet alles: Start, Navigation, Startseite, Lernpfad, Vokabeln, Profil.
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
 import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
-import { initCaps, has, onCaps, myFirstName, say, stopSay, canSay } from './caps.js';
+import { initCaps, has, onCaps, myFirstName, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL } from './caps.js';
 import { startSession, vLesson, roundInfo, speakable, solution } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
@@ -431,10 +431,17 @@ function vMe(v) {
       <div class="fld"><span>Töne</span>${chips('mSound', [[1, 'An'], [0, 'Aus']], S.prefs.sound ? 1 : 0)}</div>
       <div class="fld"><span>Übersetzung im Anruf</span>${chips('mCap', [[1, 'Anzeigen'], [0, 'Verstecken']], S.prefs.captions ? 1 : 0)}</div>
     </div></section>
+    ${aiSource === 'claude' ? '' : `<section class="block" id="kiSet"><h3 class="sec">KI</h3><div class="card set">
+      <p class="muted small">Für Blätter lesen, Merk-Tipps und das Telefonat mit Ladora braucht die App einen Gemini-Schlüssel von Google. Du bekommst ihn kostenlos in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Er bleibt nur auf diesem Gerät gespeichert und geht direkt an Google.</p>
+      <label class="fld"><span>Gemini-Schlüssel</span><input class="field" id="mKey" type="password" value="${esc(geminiKey())}" placeholder="AIza…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <details class="adv"><summary>Modell</summary><label class="fld"><span>Modell-ID</span><input class="field" id="mModel" value="${esc(geminiModel())}" placeholder="${DEFAULT_MODEL}" autocapitalize="off" autocorrect="off" spellcheck="false"></label></details>
+      <div class="row"><button class="btn ghost" id="mKeyTest" ${geminiKey() ? '' : 'disabled'}>Testen</button><button class="btn" id="mKeySave">Speichern</button></div>
+      <p class="muted small" id="mKeyInfo" aria-live="polite"></p>
+    </div></section>`}
     <section class="block"><h3 class="sec">Was hier gerade geht</h3><div class="card set"><div class="kv">
       <span>Fortschritt speichern</span><b data-sync></b>
-      <span>Blätter mit KI erkennen</span><b>${yes(has.sample)}</b>
-      <span>KI-Gespräch und Tipps</span><b>${yes(has.sample)}</b>
+      <span>Blätter mit KI erkennen</span><b data-cap>${yes(has.sample)}</b>
+      <span>KI-Gespräch und Tipps</span><b data-cap>${yes(has.sample)}</b>
       <span>Vorlesen</span><b>${canSay() ? 'bereit' : 'hier nicht verfügbar'}</b>
       <span>Mikrofon</span><b>${yes(has.dictation)}</b></div>
       ${has.dictation ? '' : '<p class="muted small">Dieser Browser kann hier keine Sprache erkennen. Sprechübungen bewertest du dann selbst, im Anruf tippst du oder wählst einen Vorschlag.</p>'}
@@ -454,8 +461,17 @@ function vMe(v) {
   v.addEventListener('click', e => { if (e.target.closest('[data-style-set]')) setTimeout(() => $$('[data-style-set].chip', v).forEach(c => c.classList.toggle('on', c.dataset.styleSet === S.prefs.style)), 0); });
   const rs = $('#mRestore', v); if (rs) rs.onclick = () => { restoreHidden(); render(); toast('Alle Einheiten sind wieder da.'); };
   $('#mReset', v).onclick = async () => { if (await confirmSheet('Wirklich alles zurücksetzen?', 'Fortschritt, eigene Einheiten und Hausübungen werden auf diesem Gerät und in deinem Konto gelöscht. Deine Vokabeln aus Unidad 2 bleiben.', 'Zurücksetzen')) { await resetAll(); location.reload(); } };
+  const kS = $('#mKeySave', v);
+  if (kS) {
+    const info = $('#mKeyInfo', v), test = async () => {
+      info.textContent = 'Ich frage Gemini kurz …';
+      try { await testKey(); info.textContent = 'Läuft. Die KI ist bereit.'; sfx.ok(); } catch (e) { info.textContent = aiMsg(e) || 'Das hat nicht geklappt.'; }
+    };
+    kS.onclick = () => { const k = $('#mKey', v).value.trim(); info.textContent = k ? 'Gespeichert.' : 'Schlüssel entfernt.'; setGeminiKey(k, $('#mModel', v).value); $('#mKeyTest', v).disabled = !k; if (k) test(); else info.textContent = 'Schlüssel entfernt.'; };
+    $('#mKeyTest', v).onclick = test;
+  }
   countUp($('#sXp', v), xpTotal(), 800);
-  ctx.cleanup(onCaps(() => { if (route() === 'ich' && !$('#sheet').classList.contains('open') && document.activeElement !== $('#mName', view)) render(); }));
+  ctx.cleanup(onCaps(() => { $$('[data-cap]', view).forEach(x => x.textContent = yes(has.sample)); const a = document.activeElement; if (route() === 'ich' && !$('#sheet').classList.contains('open') && !(a && ['mName', 'mKey', 'mModel'].includes(a.id)) && !$('#mKeyInfo', view)?.textContent) render(); }));
 }
 
 /* ---------- Start ---------- */

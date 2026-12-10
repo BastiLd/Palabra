@@ -3,7 +3,7 @@
 export const has = { sample: null, images: null, db: null, tts: null, dictation: null }; // null = noch unbekannt
 const ns = {}, listeners = new Set();
 export const onCaps = fn => { listeners.add(fn); return () => listeners.delete(fn); };
-const emit = () => listeners.forEach(f => { try { f(has); } catch { } });
+const emit = () => [...listeners].forEach(f => { if (listeners.has(f)) try { f(has); } catch { } });
 
 function use(name) {
   const c = window.claude;
@@ -11,8 +11,72 @@ function use(name) {
   try { return Promise.resolve(c.use(name)).catch(() => null); } catch { return Promise.resolve(null); }
 }
 const P = {};
+
+/* ---------- Eigener Gemini-Schlüssel (für GitHub Pages und den eigenen Server) ---------- */
+// Der Schlüssel bleibt nur auf diesem Gerät (localStorage) und geht direkt an Google, an niemanden sonst.
+const KEYK = 'palabra.gemini', MODELK = 'palabra.gemini.model';
+export const DEFAULT_MODEL = 'gemini-3.8-flash';
+export const geminiKey = () => { try { return localStorage.getItem(KEYK) || ''; } catch { return ''; } };
+export const geminiModel = () => { try { return localStorage.getItem(MODELK) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } };
+export let aiSource = '';   // 'claude', 'gemini' oder ''
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+function gemini(key) {
+  async function call(input, opts = {}, json = false) {
+    const msgs = Array.isArray(input) ? input : [{ role: 'user', content: String(input) }];
+    const contents = msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content) }] }));
+    if (opts.images && opts.images.length) {
+      const last = contents[contents.length - 1];
+      for (const img of opts.images) last.parts.push({ inline_data: { mime_type: img.type || 'image/jpeg', data: await b64(img) } });
+    }
+    const gc = { thinkingConfig: { thinkingLevel: opts.modelTier === 'quick' ? 'low' : 'medium' } };
+    if (json) gc.responseMimeType = 'application/json';
+    const model = geminiModel(), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const post = body => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: opts.signal });
+    let r;
+    try {
+      r = await post({ contents, generationConfig: gc });
+      if (r.status === 400) { const t = await r.clone().text(); if (/thinking/i.test(t)) { delete gc.thinkingConfig; r = await post({ contents, generationConfig: gc }); } }
+    } catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; throw { code: 'network' }; }
+    if (!r.ok) {
+      let msg = ''; try { msg = (await r.json()).error.message || ''; } catch { }
+      if (r.status === 429) throw { code: 'rate_limited', reason: 'gemini' };
+      if (r.status === 401 || r.status === 403 || /api key/i.test(msg)) throw { code: 'bad_key' };
+      if (r.status === 404) throw { code: 'bad_model', msg };
+      if (r.status === 400 && /token|too large|exceed/i.test(msg)) throw { code: 'prompt_too_large' };
+      throw { code: 'upstream_error', msg };
+    }
+    const d = await r.json(), c = d.candidates && d.candidates[0];
+    if (!c) throw { code: d.promptFeedback && d.promptFeedback.blockReason ? 'refused' : 'empty_completion' };
+    const text = ((c.content && c.content.parts) || []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('').trim();
+    if (!text) throw { code: c.finishReason === 'SAFETY' ? 'refused' : 'empty_completion' };
+    if (!json) return text;
+    try { return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { throw { code: 'invalid_json' }; }
+  }
+  const s = (input, opts) => call(input, opts, false);
+  s.json = (input, opts) => call(input, opts, true);
+  s.limits = async () => ({ images: { maxCount: 4 } });
+  return s;
+}
+// Neuen Schlüssel setzen (leer = entfernen). Wirkt sofort, ohne Neuladen.
+export function setGeminiKey(key, model) {
+  try { key ? localStorage.setItem(KEYK, key.trim()) : localStorage.removeItem(KEYK); } catch { }
+  try { model && model.trim() && model.trim() !== DEFAULT_MODEL ? localStorage.setItem(MODELK, model.trim()) : localStorage.removeItem(MODELK); } catch { }
+  if (aiSource === 'claude') return;
+  const s = key ? gemini(key.trim()) : null;
+  ns.sample = s; ns.limits = s ? { images: { maxCount: 4 } } : null; has.sample = !!s; has.images = !!s; aiSource = s ? 'gemini' : '';
+  P.sample = Promise.resolve(s); emit();
+}
+export async function testKey() { const s = await P.sample; if (!s) throw { code: 'unavailable' }; const r = await s.json('Antworte nur mit JSON: {"ok": true}', { modelTier: 'quick' }); return !!(r && r.ok); }
+
+// iOS spielt Sprachausgabe nur ab, wenn die erste davon aus einer Berührung kam. Darum einmal stumm „freischalten“.
+export function unlockSpeech() {
+  try { if (!('speechSynthesis' in window) || unlockSpeech.done) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); unlockSpeech.done = true; } catch { }
+}
 export function initCaps() {
+  document.addEventListener('pointerdown', unlockSpeech, { once: true, passive: true });
   P.sample = use('sample').then(async s => {
+    if (s) aiSource = 'claude';
+    else { const k = geminiKey(); if (k) { s = gemini(k); aiSource = 'gemini'; } }
     ns.sample = s; has.sample = !!s; has.images = false;
     if (s) { try { const l = await s.limits(); ns.limits = l; has.images = !!(l && l.images); } catch { } }
     emit(); return s;
@@ -34,9 +98,13 @@ export async function imageLimits() { await P.sample; return (ns.limits && ns.li
 // Macht aus einem Fehler einen Satz für den Bildschirm. Leerer Text heißt: nichts anzeigen.
 export function aiMsg(e) {
   const c = e && e.code;
-  if (GONE.includes(c)) { has.sample = false; has.images = false; emit(); return 'Die KI ist in dieser Ansicht nicht freigegeben. Öffne die App in Claude und erlaube die Nutzung.'; }
+  if (GONE.includes(c)) { has.sample = false; has.images = false; emit(); return 'Die KI ist noch nicht eingerichtet. Trag unter Profil deinen Gemini-Schlüssel ein.'; }
+  if (c === 'bad_key') return 'Google hat den Gemini-Schlüssel abgelehnt. Prüf ihn unter Profil.';
+  if (c === 'bad_model') return 'Dieses Gemini-Modell gibt es für deinen Schlüssel nicht. Stell unter Profil das Modell zurück.';
+  if (c === 'network') return 'Keine Verbindung zur KI. Prüf dein Internet und probier es nochmal.';
   if (c === 'images_unavailable') { has.images = false; emit(); return 'Bilder können hier nicht an die KI geschickt werden. Füge den Text ein oder tippe die Wörter ab.'; }
   if (c === 'cancelled') return '';
+  if (c === 'rate_limited' && e.reason === 'gemini') return 'Dein Gemini-Kontingent ist gerade aufgebraucht. Warte eine Minute und probier es nochmal.';
   if (c === 'rate_limited') return e.reason === 'usage_limit' ? 'Dein Claude-Limit ist gerade erreicht. Probier es später nochmal.' : 'Gerade zu viele Anfragen. Warte kurz und probier es nochmal.';
   if (c === 'session_expired') return 'Bitte melde dich bei Claude neu an und probier es dann nochmal.';
   if (c === 'image_rejected') return 'Diese Datei konnte nicht gelesen werden. Probier ein Foto als JPG oder PNG oder ein PDF.';
@@ -83,7 +151,7 @@ export function say(text, { lang = 'es', rate = 1, btn, onend } = {}) {
 
 /* ---------- Diktieren (Sprache zu Text) ---------- */
 // Außerhalb von Claude (z. B. GitHub Pages) nimmt die App die Spracherkennung des Browsers: Safari am iPhone, Chrome und Edge am PC.
-const LANGS = { es: 'es-ES', en: 'en-US', de: 'de-DE' };
+const LANGS = { es: 'es-ES', en: 'en-GB', de: 'de-DE' };
 function webDictation() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
