@@ -14,6 +14,8 @@ export const GAMES = [
   { id: 'hoeren', name: 'Hör-Treffer', sub: 'Hör zu und tippe, was du verstanden hast.', icon: 'speaker', col: ['#ff8a6b', '#dd5636'], unit: 'Punkte' }
 ];
 const T = c => c.qa ? c.f : solution(c.f);
+// Abfragerichtung wie in den Lektionen: Standard zeigt Deutsch und fragt die Fremdsprache ab
+const Q = c => !c.qa && S.prefs.dir !== 'fl' ? c.b : T(c), A = c => !c.qa && S.prefs.dir !== 'fl' ? T(c) : c.b;
 // Karten fürs Spielen: kurze Begriffe, keine ganzen Sätze
 function pool(min, maxLen = 26) {
   const cid = S.prefs.course, ds = decks(cid), by = Object.fromEntries(ds.map(d => [d.id, d]));
@@ -92,9 +94,9 @@ const RUN = {
     const rain = $('#rain'), drop = $('#drop'), ro = $('#ro');
     function next() {
       if (k >= order.length) { order = shuffle(cs); k = 0; }
-      cur = order[k++]; y = -150; const L = T(cur).length; drop.className = 'drop' + (L > 19 ? ' xl' : L > 12 ? ' long' : ''); $('#dw').textContent = T(cur); drop.style.left = (14 + Math.random() * 46) + '%';
+      cur = order[k++]; y = -150; const L = Q(cur).length; drop.className = 'drop' + (L > 19 ? ' xl' : L > 12 ? ' long' : ''); $('#dw').textContent = Q(cur); drop.style.left = (14 + Math.random() * 46) + '%';
       const opts = shuffle([cur, ...shuffle(cs.filter(c => c.id !== cur.id)).slice(0, 2)]);
-      ro.innerHTML = opts.map((o, i) => `<button class="opt" data-k="${esc(o.id)}"><kbd>${i + 1}</kbd><span>${esc(o.b)}</span></button>`).join('');
+      ro.innerHTML = opts.map((o, i) => `<button class="opt" data-k="${esc(o.id)}"><kbd>${i + 1}</kbd><span>${esc(A(o))}</span></button>`).join('');
     }
     function tick(now) {
       if (!api.alive()) return; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
@@ -187,7 +189,7 @@ const RUN = {
     function show() {
       cur = rounds[n]; lock = false; $('#gn').textContent = `${n + 1} von ${rounds.length}`;
       const opts = shuffle([cur, ...shuffle(cs.filter(c => c.id !== cur.id)).slice(0, 3)]);
-      api.box.innerHTML = `<p class="g-hint">${voice ? 'Hör genau hin. Was bedeutet das?' : 'Das Wort blitzt kurz auf. Was bedeutet es?'}</p><div class="h-stage">${voice ? `<button class="say big" id="hp" aria-label="Nochmal anhören">${ic('speaker')}</button>` : `<b class="h-flash" id="hf">${esc(T(cur))}</b>`}</div><div class="opts two">${opts.map((o, i) => `<button class="opt" data-k="${esc(o.id)}"><kbd>${i + 1}</kbd><span>${esc(o.b)}</span></button>`).join('')}</div>`;
+      api.box.innerHTML = `<p class="g-hint">${voice ? 'Hör genau hin. Was bedeutet das?' : 'Das Wort blitzt kurz auf. Was ist die Übersetzung?'}</p><div class="h-stage">${voice ? `<button class="say big" id="hp" aria-label="Nochmal anhören">${ic('speaker')}</button>` : `<b class="h-flash" id="hf">${esc(Q(cur))}</b>`}</div><div class="opts two">${opts.map((o, i) => `<button class="opt" data-k="${esc(o.id)}"><kbd>${i + 1}</kbd><span>${esc(voice ? o.b : A(o))}</span></button>`).join('')}</div>`;
       if (voice) { const p = $('#hp'); p.onclick = () => say(speakable(cur.f), { lang, rate: S.prefs.rate, btn: p }); api.later(() => { if (p.isConnected) say(speakable(cur.f), { lang, rate: S.prefs.rate, btn: p }); }, 350); }
       else api.later(() => { const f = $('#hf'); f && f.classList.add('hide'); }, 1100);
     }

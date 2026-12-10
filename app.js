@@ -114,7 +114,8 @@ function roundSheet() {
     ${row('short', 'Kurz', seen >= 3 ? 'Fünf Aufgaben, nur Bekanntes' : 'Fünf Aufgaben zum Reinkommen', 'bolt', !nx && seen < 3)}
     ${row('review', 'Nur wiederholen', due ? `${due} ${due === 1 ? 'Karte ist' : 'Karten sind'} fällig` : 'Gerade ist nichts fällig', 'repeat', !due)}
     ${row('long', 'Lang', 'Eine Lektion und danach wiederholen', 'flame', !nx)}
-    </div><p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
+    </div>${c.kind === 'lang' ? `<div class="fld dir-set"><span>Abfragen</span><div class="chips" id="rDir"><button class="chip ${S.prefs.dir !== 'fl' ? 'on' : ''}" data-v="de">Deutsch → ${esc(c.name)}</button><button class="chip ${S.prefs.dir === 'fl' ? 'on' : ''}" data-v="fl">${esc(c.name)} → Deutsch</button></div></div>` : ''}<p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
+  b.addEventListener('click', e => { const d = e.target.closest('#rDir .chip'); if (d) { S.prefs.dir = d.dataset.v; touch('prefs'); $$('#rDir .chip', b).forEach(x => x.classList.toggle('on', x === d)); return; } });
   b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); startSession({ kind: r.dataset.round }); });
 }
 $('#goBtn').addEventListener('click', roundSheet);
@@ -426,6 +427,7 @@ function vMe(v) {
       <div class="fld"><span>Hell oder dunkel</span>${chips('mTheme', [['auto', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']], S.prefs.theme || 'auto')}</div>
     </div></section>
     <section class="block"><h3 class="sec">Lernen</h3><div class="card set">
+      <div class="fld"><span>Abfragen</span>${(() => { const fl = COURSES.find(x => x.id === S.prefs.course && x.kind === 'lang') ? course().name : 'Spanisch'; return chips('mDir', [['de', 'Deutsch → ' + fl], ['fl', fl + ' → Deutsch']], S.prefs.dir || 'de'); })()}</div>
       <div class="fld"><span>Sprechtempo beim Vorlesen</span>${chips('mRate', [[.8, 'Langsam'], [1, 'Normal'], [1.15, 'Schnell']], S.prefs.rate)}</div>
       <div class="fld"><span>Akzente (á, ñ)</span>${chips('mStrict', [[0, 'Nachsichtig'], [1, 'Müssen stimmen']], S.prefs.strict ? 1 : 0)}</div>
       <div class="fld"><span>Töne</span>${chips('mSound', [[1, 'An'], [0, 'Aus']], S.prefs.sound ? 1 : 0)}</div>
@@ -455,6 +457,7 @@ function vMe(v) {
   set('mTheme', x => { S.prefs.theme = x; applyStyle(); });
   set('mRate', x => { S.prefs.rate = +x; if (canSay()) say(course().lang === 'en' ? 'This is how fast I speak.' : 'Así de rápido hablo.', { lang: course().lang === 'en' ? 'en' : 'es', rate: +x }); });
   set('mStrict', x => { S.prefs.strict = x === '1'; });
+  set('mDir', x => { S.prefs.dir = x; toast(x === 'de' ? 'Du siehst jetzt Deutsch und antwortest in der Fremdsprache.' : 'Du siehst jetzt die Fremdsprache und antwortest auf Deutsch.'); });
   set('mSound', x => { S.prefs.sound = x === '1'; if (S.prefs.sound) sfx.ok(); });
   set('mCap', x => { S.prefs.captions = x === '1'; });
   $('#mName', v).addEventListener('change', e => { S.prefs.me = e.target.value.trim().slice(0, 24); touch('prefs'); updHeader(); toast('Gespeichert.'); });

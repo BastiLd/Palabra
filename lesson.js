@@ -35,8 +35,8 @@ function lev(a, b) { const m = a.length, n = b.length; if (!m || !n) return m + 
 const strictN = s => String(s).replace(/[¿?¡!.,;:"„“”]/g, ' ').replace(/\s+/g, ' ').trim();
 const mathN = s => String(s).toLowerCase().replace(/\s+/g, '').replace(/,/g, '.').replace(/[.!?=]+$/, '');
 // Prüft eine getippte Antwort. Gibt { ok, note, sol } zurück.
-export function judge(input, card, { qa = false, strict = false } = {}) {
-  const target = qa ? card.b : card.f, vs = [...variants(target), ...(S.alt[card.id] || [])], sol = solution(target);
+export function judge(input, card, { qa = false, strict = false, de = false } = {}) {
+  const target = qa || de ? card.b : card.f, vs = [...variants(target), ...(S.alt[card.id] || [])], sol = solution(target);
   if (!String(input).trim()) return { ok: false, sol };
   if (qa && strict) { if (vs.some(v => strictN(v) === strictN(input))) return { ok: true }; return { ok: false, sol, note: vs.some(v => plain(v) === plain(input)) ? 'Fast. Hier kommt es genau auf Akzent und Großschreibung an.' : '' }; }
   if (qa) return { ok: vs.some(v => mathN(v) === mathN(input)), sol };
@@ -63,6 +63,14 @@ export function diffHtml(input, sol) {
 /* ---------- Runde zusammenstellen ---------- */
 let pending = null;
 export function startSession(sess) { pending = sess; if (location.hash === '#lektion') dispatchEvent(new Event('hashchange')); else location.hash = 'lektion'; }
+// Abfragerichtung: 'de' = Deutsch → Fremdsprache (Standard), 'fl' = Fremdsprache → Deutsch
+const toFl = () => S.prefs.dir !== 'fl';
+// „Kann gerade nicht zuhören / sprechen“: diese Aufgaben eine Stunde lang durch Schreiben ersetzen (wie bei Duolingo)
+const MUTE = 'palabra.mute', HOUR = 36e5;
+const muteMap = () => { try { return JSON.parse(localStorage.getItem(MUTE) || '{}'); } catch { return {}; } };
+export const muted = k => (muteMap()[k] || 0) > Date.now();
+export function muteFor(k, ms = HOUR) { const m = muteMap(); m[k] = ms ? Date.now() + ms : 0; try { localStorage.setItem(MUTE, JSON.stringify(m)); } catch { } }
+const cantBtn = k => `<button class="cant" data-cant="${k}">${k === 'listen' ? 'Kann gerade nicht zuhören' : 'Kann gerade nicht sprechen'}</button>`;
 const speechOk = d => deckKind(d) === 'lang' && canSay();
 const item = (type, card, deck, extra = {}) => ({ type, card, deck, ...extra });
 function lessonItems(deck, cs, withRule, n) {
@@ -73,7 +81,7 @@ function lessonItems(deck, cs, withRule, n) {
   const sh = shuffle(cs);
   if (deck.sent) {
     sh.slice(0, 3).forEach(c => out.push(item(c.f.split(' ').length >= 3 ? 'tiles' : 'choice', c, deck)));
-    if (speechOk(deck) && sh[3]) out.push(item('listen', sh[3], deck));
+    if (speechOk(deck) && !muted('listen') && sh[3]) out.push(item('listen', sh[3], deck));
     sh.slice(0, 3).forEach(c => out.push(item('type', c, deck)));
     if (sh[4]) out.push(item('tiles', sh[4], deck));
     return out;
@@ -81,13 +89,13 @@ function lessonItems(deck, cs, withRule, n) {
   if (cs.length >= 3) out.push({ type: 'pairs', deck, cards: cs });
   if (sh[0]) out.push(item('choice', sh[0], deck)); if (sh[1]) out.push(item('choiceR', sh[1], deck));
   const typed = shuffle(cs);
-  typed.forEach((c, i) => out.push(item(i === 1 && speechOk(deck) ? 'listen' : 'type', c, deck)));
-  if (n % 3 === 0 && speechOk(deck) && sh[2]) out.push(item('speak', sh[2], deck));
+  typed.forEach((c, i) => out.push(item(i === 1 && speechOk(deck) && !muted('listen') ? 'listen' : 'type', c, deck)));
+  if (n % 3 === 0 && speechOk(deck) && !muted('speak') && sh[2]) out.push(item('speak', sh[2], deck));
   return out;
 }
 const weakFirst = cs => [...cs].sort((a, b) => P(a.id)[0] - P(b.id)[0] || P(b.id)[3] - P(a.id)[3]);
 function reviewItems(cs) {
-  return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && Math.random() < .25 ? 'listen' : 'type'), c, d); });
+  return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && !muted('listen') && Math.random() < .25 ? 'listen' : 'type'), c, d); });
 }
 const withDeck = (d, cs) => cs.map(c => ({ ...c, deck: d.id }));
 function build(sess) {
@@ -138,6 +146,7 @@ export function vLesson(v, ctx) {
   function show() {
     phase = 'answer'; hintN = 0; stopSay();
     $('.bar i', v).style.width = (i / total * 100) + '%';
+    if (['listen', 'speak'].includes(items[i].type) && muted(items[i].type)) items[i] = { ...items[i], type: 'type' };
     const it = items[i]; lb.innerHTML = ''; lb.classList.remove('rise'); void lb.offsetWidth; lb.classList.add('rise');
     cur = EX[it.type](lb, api, it);
     const cs = $('.coach .stage', lb); if (cs) fx.mascot.mount(cs); else fx.mascot.unmount();
@@ -146,6 +155,13 @@ export function vLesson(v, ctx) {
     const h = document.createElement('div'); h.className = 'hints'; lb.appendChild(h);
     lb.scrollTop = 0; scrollTo(0, 0);
   }
+  lb.addEventListener('click', e => {
+    const b = e.target.closest('[data-cant]'); if (!b || phase !== 'answer') return;
+    const k = b.dataset.cant; muteFor(k); stopSay();
+    for (let j = i; j < items.length; j++) if (items[j].type === k) items[j] = { ...items[j], type: 'type' };
+    toast(k === 'listen' ? 'Okay, eine Stunde lang keine Hör-Aufgaben. Du schreibst stattdessen.' : 'Okay, eine Stunde lang keine Sprech-Aufgaben. Du schreibst stattdessen.', 4500, ['Rückgängig', () => muteFor(k, 0)]);
+    show();
+  });
   function finish(res) {
     if (phase !== 'answer') return; phase = 'fb'; const it = items[i]; stopSay();
     if (!res.skip) tried++;
@@ -261,7 +277,11 @@ const EX = {
     const deck = $('.deck', box);
     function draw() {
       if (!rest.length) { api.done({ ok: true, skip: true, quiet: true }); return; }
-      deck.innerHTML = rest.slice(0, 3).map((c, i) => `<div class="fcard" style="--i:${i}"><div class="fc-in"><div class="fc-face front"><span class="label">${qa ? 'Aufgabe' : esc(LANGNAME[lang] || '')}</span><b class="${c.f.length > 26 ? 'long' : ''}">${esc(c.f)}</b>${qa ? '' : sayBtn(speakable(c.f), lang)}<span class="flip-hint">Antippen zum Umdrehen</span></div><div class="fc-face back"><span class="label">${qa ? 'Lösung' : 'Deutsch'}</span><b class="${c.b.length > 26 ? 'long' : ''}">${esc(c.b)}</b>${qa && c.ex ? `<small>${esc(c.ex)}</small>` : ''}${!qa && hintOf(c) ? `<small>Englisch: ${esc(hintOf(c))}</small>` : ''}${!qa && c.ex ? `<small class="exs">${esc(c.ex)}</small>` : ''}</div></div><span class="stamp yes">Kann ich</span><span class="stamp no">Nochmal</span></div>`).reverse().join('');
+      const deF = !qa && toFl();
+      const flSide = c => `<span class="label">${qa ? 'Aufgabe' : esc(LANGNAME[lang] || '')}</span><b class="${c.f.length > 26 ? 'long' : ''}">${esc(c.f)}</b>${qa ? '' : sayBtn(speakable(c.f), lang)}`;
+      const deSide = c => `<span class="label">${qa ? 'Lösung' : 'Deutsch'}</span><b class="${c.b.length > 26 ? 'long' : ''}">${esc(c.b)}</b>${qa && c.ex ? `<small>${esc(c.ex)}</small>` : ''}`;
+      const extra = c => `${!qa && hintOf(c) ? `<small>Englisch: ${esc(hintOf(c))}</small>` : ''}${!qa && c.ex ? `<small class="exs">${esc(c.ex)}</small>` : ''}`;
+      deck.innerHTML = rest.slice(0, 3).map((c, i) => `<div class="fcard" style="--i:${i}"><div class="fc-in"><div class="fc-face front">${deF ? deSide(c) : flSide(c)}<span class="flip-hint">Antippen zum Umdrehen</span></div><div class="fc-face back">${deF ? flSide(c) : deSide(c)}${extra(c)}</div></div><span class="stamp yes">Kann ich</span><span class="stamp no">Nochmal</span></div>`).reverse().join('');
       bind(deck.lastElementChild);
     }
     function fly(el, dir) {
@@ -291,6 +311,7 @@ const EX = {
     return { noCheck: true, check: () => null };
   },
   choice(box, api, it, rev) {
+    if (deckKind(it.deck) !== 'qa') rev = toFl();
     const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card; let sel = -1;
     const ask = rev ? 'b' : 'f', ans = rev ? 'f' : 'b';
     const opts = shuffle([c, ...others(c, it.deck, ans, 3)]), a = opts.indexOf(c);
@@ -334,6 +355,7 @@ const EX = {
   listen(box, api, it) {
     const lang = course(it.deck.course).lang, c = it.card, text = speakable(c.f);
     box.innerHTML = `<p class="ex-title">Hör zu und schreib mit</p>${coach('Ich sage es dir vor. Schreib auf, was du hörst.')}<div class="listen-row"><button class="say big" id="p1" aria-label="Abspielen">${ic('speaker')}</button><button class="say" id="p2" aria-label="Langsam abspielen">${ic('turtle')}</button></div>`;
+    setTimeout(() => box.insertAdjacentHTML('beforeend', cantBtn('listen')), 0);
     const inp = writeBox(box, api, lang, `Auf ${LANGNAME[lang] || 'Spanisch'} schreiben …`, text.length > 28);
     const p1 = $('#p1', box);
     p1.onclick = () => say(text, { lang, rate: S.prefs.rate, btn: p1 });
@@ -342,11 +364,11 @@ const EX = {
     return { strong: true, hints: () => ['Auf Deutsch heißt das: ' + c.b, iniHint(c.f)], check: () => { const r = judge(inp.value, c); return { ...r, given: r.ok ? '' : inp.value, note: r.note || (r.ok ? '' : '') }; } };
   },
   type(box, api, it) {
-    const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card;
-    box.innerHTML = `<p class="ex-title">${qa ? 'Schreib die Antwort' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${(qa ? c.f : c.b).length > 22 ? 'long' : ''}"><span>${esc(qa ? c.f : c.b)}</span></div>`)}`;
-    const inp = writeBox(box, api, qa ? (it.deck.course === 'ma' ? 'en' : 'de') : lang, qa ? 'Deine Antwort' : 'Deine Antwort', false);
+    const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card, de = !qa && !toFl(), q = qa || de ? c.f : c.b;
+    box.innerHTML = `<p class="ex-title">${qa ? 'Schreib die Antwort' : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
+    const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : 'de') : lang, 'Deine Antwort', false);
     if (it.deck.course === 'ma') inp.inputMode = 'text';
-    return { strong: true, hints: () => hintsFor(c, it.deck, 'f'), check: () => { const r = judge(inp.value, c, { qa }); if (r.ok && !qa) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ...r, given: r.ok ? '' : inp.value }; } };
+    return { strong: true, hints: () => de ? [iniHint(c.b), ...hintsFor(c, it.deck, 'b')] : hintsFor(c, it.deck, 'f'), check: () => { const r = judge(inp.value, c, { qa, de }); if (r.ok && !qa) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ...r, given: r.ok ? '' : inp.value }; } };
   },
   fix(box, api, it) {
     const lang = course(it.deck.course).lang, c = it.card;
@@ -358,7 +380,7 @@ const EX = {
     const lang = course(it.deck.course).lang, c = it.card, text = speakable(c.f); let heard = '', session = null, rated = null;
     const mic = has.dictation;
     box.innerHTML = `<p class="ex-title">Sprich es laut nach</p>${coach(mic ? 'Hör erst zu. Dann drück auf das Mikro und sprich nach.' : 'Hör zu und sprich es laut nach. Danach sagst du mir, wie es geklappt hat.')}<div class="word ${text.length > 22 ? 'long' : ''}">${sayBtn(text, lang)}<span>${esc(text)}</span></div><p class="muted center">${esc(c.b)}</p>
-      ${mic ? `<button class="mic" id="mic" aria-label="Aufnahme starten">${ic('mic')}</button><p class="heard" id="heard" aria-live="polite"></p>` : `<div class="self"><button class="btn ghost" data-r="0">Nochmal üben</button><button class="btn green" data-r="1">Hat geklappt</button></div><p class="note">Dieser Browser kann hier keine Sprache erkennen. Darum bewertest du dich selbst.</p>`}`;
+      ${mic ? `<button class="mic" id="mic" aria-label="Aufnahme starten">${ic('mic')}</button><p class="heard" id="heard" aria-live="polite"></p>` : `<div class="self"><button class="btn ghost" data-r="0">Nochmal üben</button><button class="btn green" data-r="1">Hat geklappt</button></div><p class="note">Dieser Browser kann hier keine Sprache erkennen. Darum bewertest du dich selbst.</p>`}${cantBtn('speak')}`;
     setTimeout(() => { const b = $('.say', box); if (b && b.isConnected) say(text, { lang, rate: S.prefs.rate, btn: b }); }, 400);
     if (mic) {
       const btn = $('#mic', box), out = $('#heard', box);

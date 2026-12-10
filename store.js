@@ -20,7 +20,7 @@ function fixedDeck(d, src) {
 const BASE = [...PACK.map(d => fixedDeck(d, 'pack')), ...STARTER.filter(d => d.course !== 'es').map(d => fixedDeck(d, 'starter'))];
 
 export const S = {
-  prefs: { style: 'aquarell', sound: true, rate: 1, goal: 30, me: '', course: 'es', captions: true, strict: false, t: 0 },
+  prefs: { style: 'aquarell', sound: true, rate: 1, goal: 30, me: '', course: 'es', captions: true, strict: false, dir: 'de', t: 0 },
   days: {}, best: {}, hw: clone(SEED.hw), goals: clone(SEED.goals), ups: [], done: { day: '', ids: {}, n: 0 },
   dd: {}, hidden: {}, my: [], gone: {}, prog: {}, alt: {}, t: 0, pt: 0, seen: false, unsynced: false
 };
