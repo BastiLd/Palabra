@@ -112,6 +112,7 @@ export function vCall(v, ctx) {
           if (st !== 'idle') return; mic && mic.off(); mic = null;
           if (why === 'not_granted') { hands = false; state(''); toast('Das Mikrofon ist nicht erlaubt. Erlaube es in den Einstellungen des Browsers oder tippe.', 5000); }
           else if (got) sendMe(got);
+          else if (live && !waiting && why && why.startsWith('ai_')) state(aiMsg({ code: why.slice(3), reason: 'gemini' }) || 'Das habe ich nicht verstanden. Tippe aufs Mikro und sprich nochmal.');
           else if (live && !waiting) state(why === 'unavailable' ? 'Die Spracherkennung kann diese Sprache hier nicht. Tippe deine Antwort.' : 'Nichts gehört. Tippe aufs Mikro und sprich nochmal.');
         } });
       if (!mic) { state(''); toast('Das Mikrofon ist hier nicht verfügbar.'); }

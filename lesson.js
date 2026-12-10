@@ -142,11 +142,15 @@ export function vLesson(v, ctx) {
   const lb = $('#lb', v), checkBtn = $('#checkBtn', v), hintBtn = $('#hintBtn', v), fb = $('#fb', v);
   // Mitten in der Runde kurz nachfragen, damit ein versehentlicher Tipp auf das Kreuz nichts kostet
   $('.l-top .icon-btn', v).addEventListener('click', async e => { if (!tried && !i) return; e.preventDefault(); if (await confirmSheet('Runde beenden?', 'Was du bis hierher geübt hast, bleibt gespeichert.', 'Beenden')) location.hash = back; });
-  const api = { ready: on => { checkBtn.disabled = !on; }, done: res => finish(res === false ? { ok: false } : res === true ? { ok: true } : res), lang };
+  // Neue Wörter: gelten erst als eingeführt, wenn die Karte umgedreht oder einmal beantwortet wurde
+  const introduced = new Set(), isFresh = x => !!(x.card && x.deck) && deckKind(x.deck) === 'lang' && isNew(x.card) && !introduced.has(x.card.id);
+  const api = { intro: id => introduced.add(id), ready: on => { checkBtn.disabled = !on; }, done: res => finish(res === false ? { ok: false } : res === true ? { ok: true } : res), lang };
   function show() {
     phase = 'answer'; hintN = 0; stopSay();
     $('.bar i', v).style.width = (i / total * 100) + '%';
     if (['listen', 'speak'].includes(items[i].type) && muted(items[i].type)) items[i] = { ...items[i], type: 'type' };
+    // Ein Wort, das du noch nie gesehen hast, wird nicht gleich getippt: erst als Auswahl mit „Neues Wort“
+    { const x = items[i]; x.fresh = isFresh(x); if (x.fresh && ['type', 'listen', 'tiles'].includes(x.type)) items[i] = { ...x, type: 'choice' }; }
     const it = items[i]; lb.innerHTML = ''; lb.classList.remove('rise'); void lb.offsetWidth; lb.classList.add('rise');
     cur = EX[it.type](lb, api, it);
     const cs = $('.coach .stage', lb); if (cs) fx.mascot.mount(cs); else fx.mascot.unmount();
@@ -166,7 +170,7 @@ export function vLesson(v, ctx) {
     if (phase !== 'answer') return; phase = 'fb'; const it = items[i]; stopSay();
     if (!res.skip) tried++;
     fx.mascot.react(res.ok ? 'happy' : 'sad'); mood(res.ok ? 'good' : 'bad');
-    if (it.card) { practiced.add(it.card.id); if (res.grade !== false && (!res.ok || cur.strong)) grade(it.card, res.ok); }
+    if (it.card) { introduced.add(it.card.id); practiced.add(it.card.id); if (res.grade !== false && (!res.ok || cur.strong)) grade(it.card, res.ok); }
     if (res.ok) { if (!res.skip) { right++; xp += 2; addXp(2); $('#lx', v).textContent = xp; ctx.updHeader(true); } sfx.ok(); buzz(15); if (!res.skip && Math.random() < .4) confetti(40, innerWidth / 2, innerHeight * .7); }
     else { sfx.bad(); buzz([30, 40, 30]); shake($('.l-body', v)); if (it.card && !it.again) { items.push({ ...it, again: true }); total = items.length; } }
     if (res.quiet) { next(); return; }
@@ -261,8 +265,10 @@ function writeBox(box, api, lang, placeholder, multi) {
   if (matchMedia('(hover:hover)').matches) setTimeout(() => inp.focus({ preventScroll: true }), 80);
   return inp;
 }
-const others = (card, deck, side, n) => {
-  const own = deck.cards.filter(c => c.id !== card.id && c[side] !== card[side]), pool = own.length >= n ? own : [...own, ...cardsOf(deck.course).filter(c => c.id !== card.id && c[side] !== card[side] && !own.some(o => o.id === c.id))];
+const others = (card, deck, side, n, known = false) => {
+  const own = deck.cards.filter(c => c.id !== card.id && c[side] !== card[side]); let pool = own.length >= n ? own : [...own, ...cardsOf(deck.course).filter(c => c.id !== card.id && c[side] !== card[side] && !own.some(o => o.id === c.id))];
+  // Bei einem neuen Wort lieber bekannte Wörter als falsche Antworten: dann bleibt das neue übrig
+  if (known) { const same = c => !!(deckById(c.deck) || {}).sent === !!deck.sent, all = [...pool, ...cardsOf(deck.course).filter(c => c.id !== card.id && c[side] !== card[side] && same(c) && !pool.some(o => o.id === c.id))], kn = shuffle(all.filter(c => !isNew(c))); if (kn.length >= n) pool = kn; else pool = [...kn, ...shuffle(pool.filter(c => !kn.includes(c)))]; const seen = new Set(), out = []; for (const c of pool) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out; }
   const seen = new Set(), out = []; for (const c of shuffle(pool)) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out;
 };
 const EX = {
@@ -287,7 +293,7 @@ const EX = {
     function fly(el, dir) {
       el.style.transition = 'transform .42s cubic-bezier(.4,0,.2,1)'; el.style.transform = `translateX(${dir === 'yes' ? 140 : -140}%) rotate(${dir === 'yes' ? 22 : -22}deg)`;
       dir === 'yes' ? sfx.ok() : sfx.flip(); buzz(10);
-      const c = rest.shift(); if (dir === 'no' && !c.again) { c.again = true; rest.push(c); }
+      const c = rest.shift(); if (el.classList.contains('flipped') || el.dataset.seen) api.intro(c.id); if (dir === 'no' && !c.again) { c.again = true; rest.push(c); }
       setTimeout(draw, 280);
     }
     function bind(el) {
@@ -314,9 +320,11 @@ const EX = {
     if (deckKind(it.deck) !== 'qa') rev = toFl();
     const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card; let sel = -1;
     const ask = rev ? 'b' : 'f', ans = rev ? 'f' : 'b';
-    const opts = shuffle([c, ...others(c, it.deck, ans, 3)]), a = opts.indexOf(c);
-    box.innerHTML = `<p class="ex-title">${qa ? 'Was ist richtig?' : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>`)}
+    const fresh = !qa && it.fresh, opts = shuffle([c, ...others(c, it.deck, ans, 3, fresh)]), a = opts.indexOf(c);
+    const peek = fresh ? `<button class="peek" id="peek" aria-expanded="false"><span class="peek-q">Antippen für die Übersetzung</span><span class="peek-a" hidden>${esc(c[ans])}</span></button>` : '';
+    box.innerHTML = `<p class="ex-title">${qa ? 'Was ist richtig?' : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`${fresh ? '<span class="new-badge">Neues Wort</span>' : ''}<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>${peek}`)}
       <div class="opts ${opts.every(o => o[ans].length < 26) ? 'two' : ''}">${opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o[ans])}</span></button>`).join('')}</div>`;
+    const pk = $('#peek', box); if (pk) pk.onclick = () => { const open = pk.getAttribute('aria-expanded') !== 'true'; pk.setAttribute('aria-expanded', String(open)); $('.peek-a', pk).hidden = !open; $('.peek-q', pk).hidden = open; sfx.flip(); if (open && rev) say(speakable(c.f), { lang, rate: S.prefs.rate }); };
     box.addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o || o.classList.contains('gone')) return; $$('.opt', box).forEach(x => x.classList.remove('sel')); o.classList.add('sel'); sel = +o.dataset.i; api.ready(true); });
     return {
       strong: qa, hints: () => { const hs = [() => { const wrong = $$('.opt', box).filter((o, i) => i !== a && !o.classList.contains('gone')); if (wrong.length > 1) { const w = wrong[0]; w.classList.add('gone'); if (sel === +w.dataset.i) { sel = -1; api.ready(false); } } return Promise.resolve('Eine falsche Antwort ist gestrichen.'); }]; const en = !qa && hintOf(c); if (en) hs.push('Auf Englisch: ' + en); else if (qa && c.ex) hs.push(c.ex); return hs; },
@@ -389,7 +397,7 @@ const EX = {
         if (session) { stop(); return; }
         stopSay(); heard = ''; out.textContent = 'Ich höre zu …';
         session = dictate({ lang, onPartial: t => { out.textContent = (heard + ' ' + t).trim() || 'Ich höre zu …'; }, onFinal: t => { heard = (heard + t).trim(); out.textContent = heard; api.ready(true); if (plain(heard).length >= plain(text).length * .8) stop(); },
-          onState: (st, why) => { btn.classList.toggle('rec', st === 'listening' || st === 'starting'); if (st === 'idle') { session && session.off(); session = null; if (why === 'not_granted') { out.textContent = 'Mikrofon nicht erlaubt. Du kannst die Übung überspringen.'; api.ready(true); } else if (why === 'unavailable') { out.textContent = 'Diktat ist für diese Sprache gerade nicht verfügbar.'; api.ready(true); } else if (!heard) out.textContent = 'Nichts gehört. Tipp nochmal auf das Mikro.'; } } });
+          onState: (st, why) => { btn.classList.toggle('rec', st === 'listening' || st === 'starting'); if (st === 'idle') { session && session.off(); session = null; if (why === 'not_granted') { out.textContent = 'Mikrofon nicht erlaubt. Du kannst die Übung überspringen.'; api.ready(true); } else if (why === 'unavailable') { out.textContent = 'Diktat ist für diese Sprache gerade nicht verfügbar.'; api.ready(true); } else if (why && why.startsWith('ai_')) { out.textContent = aiMsg({ code: why.slice(3), reason: 'gemini' }) || 'Das habe ich nicht verstanden. Tipp nochmal auf das Mikro.'; } else if (!heard) out.textContent = 'Nichts gehört. Tipp nochmal auf das Mikro.'; } } });
         if (!session) { out.textContent = 'Das Mikrofon ist hier nicht verfügbar.'; api.ready(true); }
       };
     } else box.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rated = b.dataset.r === '1'; api.done({ ok: rated, skip: !rated, quiet: !rated, sol: '' }); });

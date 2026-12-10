@@ -689,3 +689,7 @@ body.focus .toast{bottom:auto}
 .dir-set{margin:14px 0 6px}
 .cant{display:block;margin:18px auto 0;padding:10px 14px;font:700 13.5px/1.2 var(--fh);letter-spacing:.02em;text-transform:uppercase;color:var(--ink2);border-radius:var(--r)}
 .cant:hover{color:var(--ink);background:color-mix(in srgb,var(--card) 70%,transparent)}
+/* Neues Wort */
+.new-badge{display:inline-block;margin-bottom:6px;padding:4px 8px 3px;border-radius:4px;background:var(--acc);color:var(--acc-ink);font:800 11.5px/1 var(--fh);letter-spacing:.08em;text-transform:uppercase}
+.say-b .peek{display:block;margin-top:8px;padding:0;text-align:left;font:600 14.5px/1.35 var(--ft);color:var(--ink2);text-decoration:underline dotted;text-underline-offset:4px}
+.say-b .peek[aria-expanded=true]{color:var(--ink);text-decoration:none;font-weight:700}

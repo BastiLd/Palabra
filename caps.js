@@ -15,7 +15,7 @@ const P = {};
 /* ---------- Eigener Gemini-Schlüssel (für GitHub Pages und den eigenen Server) ---------- */
 // Der Schlüssel bleibt nur auf diesem Gerät (localStorage) und geht direkt an Google, an niemanden sonst.
 const KEYK = 'palabra.gemini', MODELK = 'palabra.gemini.model';
-export const DEFAULT_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';   // im kostenlosen Kontingent mit Abstand die meisten Anfragen pro Tag
 export const geminiKey = () => { try { return localStorage.getItem(KEYK) || ''; } catch { return ''; } };
 export const geminiModel = () => { try { return localStorage.getItem(MODELK) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } };
 export let aiSource = '';   // 'claude', 'gemini' oder ''
@@ -24,6 +24,7 @@ function gemini(key) {
   async function call(input, opts = {}, json = false) {
     const msgs = Array.isArray(input) ? input : [{ role: 'user', content: String(input) }];
     const contents = msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content) }] }));
+    if (opts.audio) contents[contents.length - 1].parts.push({ inline_data: { mime_type: opts.audio.type || 'audio/wav', data: await b64(opts.audio) } });
     if (opts.images && opts.images.length) {
       const last = contents[contents.length - 1];
       for (const img of opts.images) last.parts.push({ inline_data: { mime_type: img.type || 'image/jpeg', data: await b64(img) } });
@@ -64,12 +65,15 @@ export function setGeminiKey(key, model) {
   if (aiSource === 'claude') return;
   const s = key ? gemini(key.trim()) : null;
   ns.sample = s; ns.limits = s ? { images: { maxCount: 4 } } : null; has.sample = !!s; has.images = !!s; aiSource = s ? 'gemini' : '';
-  P.sample = Promise.resolve(s); emit();
+  P.sample = Promise.resolve(s);
+  if (ns.web) { ns.dictation = ns.web.available() ? ns.web : null; has.dictation = !!ns.dictation; }
+  emit();
 }
 export async function testKey() { const s = await P.sample; if (!s) throw { code: 'unavailable' }; const r = await s.json('Antworte nur mit JSON: {"ok": true}', { modelTier: 'quick' }); return !!(r && r.ok); }
 
 // iOS spielt Sprachausgabe nur ab, wenn die erste davon aus einer Berührung kam. Darum einmal stumm „freischalten“.
 export function unlockSpeech() {
+  if (actx && actx.state === 'suspended') actx.resume().catch(() => { });
   try { if (!('speechSynthesis' in window) || unlockSpeech.done) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); unlockSpeech.done = true; } catch { }
 }
 export function initCaps() {
@@ -82,7 +86,7 @@ export function initCaps() {
     emit(); return s;
   });
   P.tts = use('tts').then(t => { ns.tts = t; has.tts = !!t; emit(); return t; });
-  P.dictation = use('dictation').then(d => { d = d || webDictation(); ns.dictation = d; has.dictation = !!d; emit(); return d; });
+  P.dictation = Promise.all([use('dictation'), P.sample]).then(([d]) => { if (!d) { const w = webDictation(); d = w && w.available() ? w : null; ns.web = w; } ns.dictation = d; has.dictation = !!d; emit(); return d; });
   P.user = use('user');
   P.db = Promise.all([use('db'), P.user]).then(async ([db, user]) => {
     let uid = null; try { uid = user ? await user.id() : null; } catch { }
@@ -150,29 +154,87 @@ export function say(text, { lang = 'es', rate = 1, btn, onend } = {}) {
 }
 
 /* ---------- Diktieren (Sprache zu Text) ---------- */
-// Außerhalb von Claude (z. B. GitHub Pages) nimmt die App die Spracherkennung des Browsers: Safari am iPhone, Chrome und Edge am PC.
-const LANGS = { es: 'es-ES', en: 'en-GB', de: 'de-DE' };
-function webDictation() {
+// Zwei Wege außerhalb von Claude:
+// 1. Spracherkennung des Browsers (Chrome und Edge am PC).
+// 2. Aufnehmen und von Gemini abschreiben lassen. Das nimmt die App am iPhone, und überall dann, wenn Weg 1 scheitert.
+const LANGS = { es: 'es-ES', en: 'en-GB', de: 'de-DE' }, LNAME = { es: 'Spanisch', en: 'Englisch', de: 'Deutsch' };
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+let actx = null, preferRec = isIOS;
+function audioCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  if (!actx) { try { actx = new AC(); } catch { return null; } }
+  if (actx.state === 'suspended') actx.resume().catch(() => { });
+  return actx;
+}
+// Float-Samples auf 16 kHz bringen und als WAV verpacken
+function wav(chunks, rate) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(n); let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
+  const ratio = rate / 16000, len = Math.floor(n / ratio), pcm = new Int16Array(len);
+  for (let i = 0; i < len; i++) { const v = all[Math.floor(i * ratio)]; pcm[i] = Math.max(-1, Math.min(1, v)) * 0x7fff; }
+  const buf = new ArrayBuffer(44 + pcm.length * 2), d = new DataView(buf), w = (off, str) => [...str].forEach((ch, i) => d.setUint8(off + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); d.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 16000, true); d.setUint32(28, 32000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44).set(pcm); return new Blob([buf], { type: 'audio/wav' });
+}
+function recEngine(fire) {
+  let cur = null;
+  return {
+    start(o = {}) {
+      return new Promise(async (res, rej) => {
+        const ctx = audioCtx(); if (!ctx) return rej({ code: 'unavailable' });
+        let stream; fire('s', { state: 'starting' });
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        catch (e) { fire('s', { state: 'idle', reason: 'not_granted' }); return rej({ code: 'not_granted' }); }
+        const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [], t0 = performance.now();
+        let spoke = false, last = t0, floor = 0, nf = 0, done = false;
+        const lang = o.language || 'es';
+        const finish = async () => {
+          if (done) return; done = true; cur = null;
+          try { proc.disconnect(); src.disconnect(); } catch { } stream.getTracks().forEach(t => t.stop());
+          if (!spoke) { fire('s', { state: 'idle' }); return; }
+          fire('p', { text: '…' });
+          try {
+            const s = ns.sample; if (!s || aiSource !== 'gemini') throw { code: 'unavailable' };
+            const r = await s.json(`Schreib diese Sprachaufnahme wörtlich ab. Gesprochen wird vermutlich ${LNAME[lang] || lang}, von einem deutschsprachigen Schüler. Spricht er Deutsch, schreib Deutsch. Verbessere keine Fehler und übersetze nichts. Antworte nur mit JSON: {"text": "das Gesagte, oder leer, wenn nichts Verständliches gesagt wurde"}`, { audio: wav(chunks, ctx.sampleRate), modelTier: 'quick' });
+            const t = String((r && r.text) || '').trim();
+            if (t) fire('f', { text: t });
+            fire('s', { state: 'idle' });
+          } catch (e) { fire('s', { state: 'idle', reason: 'ai_' + ((e && e.code) || 'upstream_error') }); }
+        };
+        proc.onaudioprocess = ev => {
+          if (done) return; const d = ev.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
+          let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i]; const rms = Math.sqrt(sum / (d.length / 4)), now = performance.now();
+          if (now - t0 < 350) { floor += rms; nf++; return; }
+          const thr = Math.max(.012, (nf ? floor / nf : 0) * 3);
+          if (rms > thr) { spoke = true; last = now; }
+          if ((spoke && now - last > 1200) || (!spoke && now - t0 > 8000) || now - t0 > 15000) finish();
+        };
+        src.connect(proc); proc.connect(ctx.destination);
+        cur = { finish }; fire('s', { state: 'listening' }); res();
+      });
+    },
+    stop() { cur && cur.finish(); return Promise.resolve(); },
+  };
+}
+function webEngine(fire) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
-  const subs = { p: new Set(), f: new Set(), s: new Set() }, on = k => fn => { subs[k].add(fn); return () => subs[k].delete(fn); };
-  const fire = (k, e) => subs[k].forEach(f => { try { f(e); } catch { } });
   let rec = null;
   return {
-    onPartial: on('p'), onFinal: on('f'), onState: on('s'),
     start(o = {}) {
       return new Promise((res, rej) => {
         try { rec && rec.abort(); } catch { }
-        const r = rec = new SR(); let why = '';
+        const r = rec = new SR(); let why = '', got = false;
         r.lang = LANGS[o.language] || o.language || 'es-ES'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
         r.onstart = () => { fire('s', { state: 'listening' }); res(); };
         r.onresult = ev => {
           let part = '';
-          for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) fire('f', { text: x[0].transcript }); else part += x[0].transcript; }
+          for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) { got = true; fire('f', { text: x[0].transcript }); } else part += x[0].transcript; }
           if (part) fire('p', { text: part });
         };
-        r.onerror = ev => { why = ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'not_granted' : ev.error === 'language-not-supported' ? 'unavailable' : ev.error === 'no-speech' || ev.error === 'aborted' ? '' : 'upstream_error'; if (why === 'not_granted') rej({ code: 'not_granted' }); };
-        r.onend = () => { if (rec === r) rec = null; fire('s', { state: 'idle', reason: why || undefined }); };
+        r.onerror = ev => { why = ev.error === 'not-allowed' ? 'not_granted' : ev.error === 'language-not-supported' ? 'unavailable' : ev.error === 'no-speech' || ev.error === 'aborted' ? '' : 'web_failed'; };
+        r.onend = () => { if (rec === r) rec = null; fire('s', { state: 'idle', reason: why || undefined, web: true, got }); };
         fire('s', { state: 'starting' });
         try { r.start(); } catch { rej({ code: 'upstream_error' }); }
       });
@@ -180,8 +242,26 @@ function webDictation() {
     stop() { try { rec && rec.stop(); } catch { } return Promise.resolve(); },
   };
 }
+// Ein Diktat-Objekt mit derselben Form wie das von Claude
+function webDictation() {
+  const subs = { p: new Set(), f: new Set(), s: new Set() }, on = k => fn => { subs[k].add(fn); return () => subs[k].delete(fn); };
+  let engine = null, opts = {};
+  const useRec = () => canRecord() && aiSource === 'gemini';
+  const fire = (k, e) => {
+    // Scheitert die Spracherkennung des Browsers, übernimmt die Aufnahme mit Gemini (und bleibt dann dabei)
+    if (k === 's' && e.state === 'idle' && e.web && (e.reason === 'web_failed' || e.reason === 'not_granted') && useRec()) { preferRec = true; engine = rec; rec.start(opts).catch(() => { }); return; }
+    subs[k].forEach(f => { try { f(e); } catch { } });
+  };
+  const web = webEngine(fire), rec = recEngine(fire);
+  if (!web && !canRecord()) return null;
+  return {
+    onPartial: on('p'), onFinal: on('f'), onState: on('s'),
+    available: () => !!web || useRec(),
+    start(o = {}) { opts = o; audioCtx(); engine = (preferRec || !web) && useRec() ? rec : web || (useRec() ? rec : null); if (!engine) return Promise.reject({ code: 'unavailable' }); return engine.start(o); },
+    stop() { return engine ? engine.stop() : Promise.resolve(); },
+  };
+}
 
-// Muss direkt aus einem Klick heraus aufgerufen werden. Gibt null zurück, wenn es hier kein Diktat gibt (z. B. am iPhone).
 export function dictate({ lang, onPartial, onFinal, onState } = {}) {
   const d = ns.dictation; if (!d) return null;
   let offs = [];
