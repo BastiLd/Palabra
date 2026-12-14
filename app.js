@@ -151,7 +151,7 @@ function vHome(v) {
   const hw = S.hw.filter(h => h.course === cid || !h.course);
   const sq = gi ? Math.min(Math.max(gi.perDay, 1), 12) : 0;
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const x = S.days[iso(d)] || 0; return { l: d.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2), x, on: i === 6 }; });
-  const game = GAMES[dayNo() % GAMES.length];
+  const gl = c.kind === 'lang' ? GAMES : GAMES.filter(g => g.id !== 'hoeren'), game = gl[dayNo() % gl.length];
   const todo = [];
   if (nx) todo.push({ id: 'lesson', icon: 'path', t: `${nx.deck.title}: ${nodeName(nx.node)}`, s: nx.node.k === 'lesson' ? `${nx.node.b - nx.node.a} neue ${deckKind(nx.deck) === 'qa' ? 'Aufgaben' : nx.deck.sent ? 'Sätze' : 'Wörter'}` : nx.node.k === 'review' ? 'Die letzten Lektionen gemischt' : 'Alles aus dieser Einheit', go: 'auto' });
   if (st.due) todo.push({ id: 'review', icon: 'repeat', t: 'Wiederholen', s: `${st.due} ${st.due === 1 ? 'Karte ist' : 'Karten sind'} heute fällig`, go: 'review' });

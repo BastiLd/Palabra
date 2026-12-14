@@ -134,7 +134,7 @@ export function fadeEdges(root = document) {
   });
 }
 // Leiste mit Sonderzeichen über dem Schreibfeld
-const CHARS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'], de: ['ä', 'ö', 'ü', 'ß'], en: [] };
+const CHARS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'], de: ['ä', 'ö', 'ü', 'ß'], en: [], ph: ['·', '/', 'Ω', 'V', 'A', 'ä', 'ö', 'ü'] };
 export function charBar(lang, input) {
   const cs = CHARS[lang] || []; if (!cs.length) return null;
   const bar = document.createElement('div'); bar.className = 'charbar'; bar.setAttribute('aria-label', 'Sonderzeichen');

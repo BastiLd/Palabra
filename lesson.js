@@ -34,11 +34,25 @@ export const speakable = term => { const v = variants(term); return (v.length ==
 function lev(a, b) { const m = a.length, n = b.length; if (!m || !n) return m + n; let prev = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
 const strictN = s => String(s).replace(/[¿?¡!.,;:"„“”]/g, ' ').replace(/\s+/g, ' ').trim();
 const mathN = s => String(s).toLowerCase().replace(/\s+/g, '').replace(/,/g, '.').replace(/[.!?=]+$/, '');
+// Physik: Mal-Zeichen, Bruchstrich, Einheiten ausgeschrieben, Zahl ohne Einheit, kleine Tippfehler
+const phN = s => mathN(s).replace(/[·*×]/g, '*').replace(/[:÷]/g, '/').replace(/ohm/g, 'ω').replace(/volt/g, 'v').replace(/ampere/g, 'a').replace(/coulomb/g, 'c').replace(/^(der|die|das|ein|eine)(?=[a-zäöü])/, '');
+const phNum = s => { const m = phN(s).match(/^([-−]?\d+(?:\.\d+)?)(.*)$/); return m ? [parseFloat(m[1].replace('−', '-')), m[2]] : null; };
+function physJudge(input, vs, sol) {
+  const a = phN(input);
+  if (vs.some(v => phN(v) === a)) return { ok: true };
+  if (vs.some(v => { const p = phN(v); return p.includes('*') && p.split('*').reverse().join('*') === a; })) return { ok: true };
+  const ni = phNum(input);
+  for (const v of vs) { const nv = phNum(v); if (nv && ni && nv[0] === ni[0] && nv[1] && !ni[1]) return { ok: true, note: 'Richtig. Schreib die Einheit dazu: ' + sol }; }
+  const best = vs.map(v => [lev(phN(v), a), phN(v).length]).sort((x, y) => x[0] - y[0])[0];
+  if (!/\d/.test(input) && best[1] >= 5 && best[0] === 1) return { ok: true, note: 'Kleiner Tippfehler. Richtig: ' + sol };
+  return { ok: false, sol };
+}
 // Prüft eine getippte Antwort. Gibt { ok, note, sol } zurück.
 export function judge(input, card, { qa = false, strict = false, de = false } = {}) {
   const target = qa || de ? card.b : card.f, vs = [...variants(target), ...(S.alt[card.id] || [])], sol = solution(target);
   if (!String(input).trim()) return { ok: false, sol };
   if (qa && strict) { if (vs.some(v => strictN(v) === strictN(input))) return { ok: true }; return { ok: false, sol, note: vs.some(v => plain(v) === plain(input)) ? 'Fast. Hier kommt es genau auf Akzent und Großschreibung an.' : '' }; }
+  if (qa && (deckById(card.deck) || {}).course === 'ph') return physJudge(input, vs, sol);
   if (qa) return { ok: vs.some(v => mathN(v) === mathN(input)), sol };
   const a = norm(input);
   if (vs.some(v => norm(v) === a) || norm(target) === a) return { ok: true };
@@ -77,6 +91,7 @@ function lessonItems(deck, cs, withRule, n) {
   const qa = deckKind(deck) === 'qa', out = [];
   if (withRule && deck.rule) out.push({ type: 'rule', deck });
   out.push({ type: 'cards', deck, cards: cs });
+  if (qa && deck.mc) { cs.forEach(c => out.push(item('choice', c, deck))); shuffle(cs).slice(0, Math.min(cs.length, 4)).forEach(c => out.push(item('choice', c, deck))); return out; }
   if (qa) { cs.forEach(c => out.push(item(deck.ask ? 'fix' : 'choice', c, deck))); shuffle(cs).forEach(c => out.push(item(deck.ask ? 'fix' : 'type', c, deck))); return deck.ask ? out.slice(0, 2 + cs.length) : out; }
   const sh = shuffle(cs);
   if (deck.sent) {
@@ -95,7 +110,7 @@ function lessonItems(deck, cs, withRule, n) {
 }
 const weakFirst = cs => [...cs].sort((a, b) => P(a.id)[0] - P(b.id)[0] || P(b.id)[3] - P(a.id)[3]);
 function reviewItems(cs) {
-  return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && !muted('listen') && Math.random() < .25 ? 'listen' : 'type'), c, d); });
+  return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(d.mc || P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && !muted('listen') && Math.random() < .25 ? 'listen' : 'type'), c, d); });
 }
 const withDeck = (d, cs) => cs.map(c => ({ ...c, deck: d.id }));
 function build(sess) {
@@ -271,9 +286,28 @@ const others = (card, deck, side, n, known = false) => {
   if (known) { const same = c => !!(deckById(c.deck) || {}).sent === !!deck.sent, all = [...pool, ...cardsOf(deck.course).filter(c => c.id !== card.id && c[side] !== card[side] && same(c) && !pool.some(o => o.id === c.id))], kn = shuffle(all.filter(c => !isNew(c))); if (kn.length >= n) pool = kn; else pool = [...kn, ...shuffle(pool.filter(c => !kn.includes(c)))]; const seen = new Set(), out = []; for (const c of pool) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out; }
   const seen = new Set(), out = []; for (const c of shuffle(pool)) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out;
 };
+// Skizzen für Regel-Karten (Physik): Formeldreieck zum Antippen, Stromknoten
+const OHM = { U: ['U = R · I', 'Spannung in Volt'], R: ['R = U / I', 'Widerstand in Ohm'], I: ['I = U / R', 'Stromstärke in Ampere'] };
+const OHM_TIP = 'Tipp auf einen Buchstaben, um ihn zuzuhalten.';
+export function figure(fig) {
+  if (fig === 'ohm') return `<div class="fig ohm"><svg viewBox="0 0 240 190" aria-hidden="true"><path class="tri" d="M120 12 L228 178 L12 178 Z"/><path class="tri-l" d="M50 118 H190 M120 118 V178"/></svg>
+    <button class="ohm-k" data-k="U" style="left:50%;top:40%">U</button><button class="ohm-k" data-k="R" style="left:33%;top:79%">R</button><button class="ohm-k" data-k="I" style="left:67%;top:79%">I</button></div>
+    <p class="fig-out" aria-live="polite">${OHM_TIP}</p>`;
+  if (fig === 'knoten') return `<div class="fig knoten"><svg viewBox="0 0 260 150" aria-hidden="true"><path class="w" d="M20 40 L130 75 M20 115 L130 75 M130 75 L240 75"/><path class="ar" d="M66 47 l12 7 -13 4 M66 104 l13 -3 -10 9 M188 69 l11 6 -11 6"/><circle cx="130" cy="75" r="7"/>
+    <text x="34" y="28">3 A</text><text x="34" y="142">4 A</text><text x="196" y="62">7 A</text><text x="104" y="104">Knoten</text></svg></div><p class="fig-out">Zufluss 3 A + 4 A = Abfluss 7 A</p>`;
+  return '';
+}
+export function wireFigure(box) {
+  $$('.ohm-k', box).forEach(b => b.onclick = () => {
+    const on = !b.classList.contains('on'), out = $('.fig-out', box);
+    $$('.ohm-k', box).forEach(x => x.classList.remove('on'));
+    if (on) { b.classList.add('on'); out.innerHTML = `<b>${esc(OHM[b.dataset.k][0])}</b> <span class="muted">${esc(OHM[b.dataset.k][1])}</span>`; sfx.flip(); } else out.textContent = OHM_TIP;
+  });
+}
 const EX = {
   rule(box, api, it) {
-    box.innerHTML = `<p class="ex-title">Regel-Karte</p>${coach('Kurz merken, bevor es losgeht.', 'ladora')}<div class="rule-card"><span class="label">${esc(it.deck.title)}</span><p>${esc(it.deck.rule)}</p></div><button class="btn block rule-ok">Verstanden</button>`;
+    box.innerHTML = `<p class="ex-title">Regel-Karte</p>${coach('Kurz merken, bevor es losgeht.', 'ladora')}<div class="rule-card"><span class="label">${esc(it.deck.title)}</span><p>${esc(it.deck.rule)}</p></div>${figure(it.deck.fig)}<button class="btn block rule-ok">Verstanden</button>`;
+    wireFigure(box);
     $('.rule-ok', box).onclick = () => api.done({ ok: true, skip: true, quiet: true });
     return { noCheck: true, check: () => null };
   },
@@ -374,7 +408,7 @@ const EX = {
   type(box, api, it) {
     const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card, de = !qa && !toFl(), q = qa || de ? c.f : c.b;
     box.innerHTML = `<p class="ex-title">${qa ? 'Schreib die Antwort' : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
-    const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : 'de') : lang, 'Deine Antwort', false);
+    const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : it.deck.course === 'ph' ? 'ph' : 'de') : lang, 'Deine Antwort', false);
     if (it.deck.course === 'ma') inp.inputMode = 'text';
     return { strong: true, hints: () => de ? [iniHint(c.b), ...hintsFor(c, it.deck, 'b')] : hintsFor(c, it.deck, 'f'), check: () => { const r = judge(inp.value, c, { qa, de }); if (r.ok && !qa) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ...r, given: r.ok ? '' : inp.value }; } };
   },

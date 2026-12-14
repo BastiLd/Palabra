@@ -734,3 +734,18 @@ body.focus .toast{bottom:auto}
 .g-res.good{color:var(--ok-d)}.g-res.bad{color:var(--bad)}.g-res .i{width:20px;height:20px}
 .g-drill.g-good .g-q b{animation:pop .45s ease}
 .g-run .l-foot{display:flex;gap:10px}.g-run .l-foot .btn:last-child{flex:1}
+
+/* Physik-Skizzen */
+.fig{position:relative;max-width:280px;margin:18px auto 4px}
+.fig svg{display:block;width:100%;height:auto;overflow:visible}
+.fig .tri,.fig .tri-l,.fig .w,.fig .ar{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.fig .tri{fill:var(--sun-soft)}
+.fig circle{fill:var(--ink)}
+.fig text{font:700 15px var(--fh);fill:var(--ink)}
+.ohm-k{position:absolute;transform:translate(-50%,-50%);width:54px;height:54px;border:0;border-radius:12px 14px 11px 13px;background:transparent;font:800 30px/1 var(--fh);color:var(--ink);cursor:pointer;transition:transform .2s,background .2s,color .2s}
+.ohm-k:active{transform:translate(-50%,-50%) scale(.92)}
+.ohm-k.on{background:var(--ink);color:var(--card,#fff)}
+.fig-out{text-align:center;margin:6px 0 16px;min-height:1.6em;font-size:16px}
+.fig-out b{font:800 20px var(--fh);margin-right:6px}
+/* Fünf Fächer passen nebeneinander aufs Handy */
+@media (max-width:480px){.chips.courses{gap:5px}.chips.courses .chip{padding-left:9px;padding-right:9px;font-size:13.5px}html[data-style=mono] .chips.courses .chip{padding-left:8px;padding-right:8px;font-size:13px}}

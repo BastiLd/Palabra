@@ -2,6 +2,7 @@
 // Gespeichert wird sofort im Browser und, wo möglich, im eigenen Claude-Konto, damit iPhone und PC denselben Stand haben.
 import { COURSES, STARTER } from './data.js';
 import { PACK, SEED } from './content.js';
+import { PHYSIK } from './physik.js';
 import { cloud } from './caps.js';
 
 const KEY = 'palabra.v3', DAY = 86400000;
@@ -14,10 +15,10 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 function fixedDeck(d, src) {
   const seen = {};
-  return { id: d.id, course: d.course, group: d.group || '', title: d.title, sub: d.sub || '', tag: d.tag || (src === 'starter' ? 'Beispiel' : ''), kind: d.kind || null, ask: d.ask || '', rule: d.rule || '', sent: !!d.sent, src, fixed: true,
+  return { id: d.id, course: d.course, group: d.group || '', title: d.title, sub: d.sub || '', tag: d.tag || (src === 'starter' ? 'Beispiel' : ''), kind: d.kind || null, ask: d.ask || '', rule: d.rule || '', sent: !!d.sent, mc: !!d.mc, fig: d.fig || '', src, fixed: true,
     cards: d.cards.map(c => { let id = d.id + ':' + hash(c[0]); if (seen[id]) id += '-' + (seen[id]++); else seen[id] = 1; return { id, f: c[0], b: c[1], en: c[2] || '', ex: c[3] || '', exb: c[4] || '' }; }) };
 }
-const BASE = [...PACK.map(d => fixedDeck(d, 'pack')), ...STARTER.filter(d => d.course !== 'es').map(d => fixedDeck(d, 'starter'))];
+const BASE = [...PACK.map(d => fixedDeck(d, 'pack')), ...STARTER.filter(d => d.course !== 'es').map(d => fixedDeck(d, 'starter')), ...PHYSIK.map(d => fixedDeck(d, 'pack'))];
 
 export const S = {
   prefs: { style: 'aquarell', sound: true, rate: 1, goal: 30, me: '', course: 'es', captions: true, strict: false, dir: 'de', t: 0 },
