@@ -129,6 +129,7 @@ function build(sess) {
     return { title: 'Kurze Runde', items: reviewItems(cs), bonus: 4, mark: 'short' };
   }
   if (sess.kind === 'cards') { const all = cardsOf(null).filter(c => sess.ids.includes(c.id)).slice(0, 30); return all.length ? { title: sess.title || 'Gezielt üben', items: reviewItems(all).map(it => sess.write && it.type === 'choice' ? { ...it, type: 'type' } : it), bonus: 5 } : null; }
+  if (sess.kind === 'all') { const all = shuffle(cardsOf(cid)), cs = sess.n ? all.slice(0, sess.n) : all; return cs.length ? { title: 'Ganzer Stoff', items: reviewItems(cs), bonus: 10 } : null; }
   if (sess.kind === 'long') { const nx = nextLesson(cid); if (!nx) return build({ kind: 'review' }); const a = build({ kind: 'node', deck: nx.deck.id, i: nx.i }); const due = dueCards(cid).slice(0, 8); a.items.push(...reviewItems(due)); a.title += ' und Wiederholen'; return a; }
   return null;
 }

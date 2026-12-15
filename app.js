@@ -115,15 +115,24 @@ function roundSheet() {
     ${row('short', 'Kurz', seen >= 3 ? 'Fünf Aufgaben, nur Bekanntes' : 'Fünf Aufgaben zum Reinkommen', 'bolt', !nx && seen < 3)}
     ${row('review', 'Nur wiederholen', due ? `${due} ${due === 1 ? 'Karte ist' : 'Karten sind'} fällig` : 'Gerade ist nichts fällig', 'repeat', !due)}
     ${row('long', 'Lang', 'Eine Lektion und danach wiederholen', 'flame', !nx)}
+    ${row('all', 'Ganzen Stoff abfragen', `Alle Einheiten gemischt, ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}`, 'book', !cardsOf(c.id).length)}
     </div>${c.kind === 'lang' ? `<div class="fld dir-set"><span>Abfragen</span><div class="chips" id="rDir"><button class="chip ${S.prefs.dir !== 'fl' ? 'on' : ''}" data-v="de">Deutsch → ${esc(c.name)}</button><button class="chip ${S.prefs.dir === 'fl' ? 'on' : ''}" data-v="fl">${esc(c.name)} → Deutsch</button></div></div>` : ''}<p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
   b.addEventListener('click', e => { const d = e.target.closest('#rDir .chip'); if (d) { S.prefs.dir = d.dataset.v; touch('prefs'); $$('#rDir .chip', b).forEach(x => x.classList.toggle('on', x === d)); return; } });
-  b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); startSession({ kind: r.dataset.round }); });
+  b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); if (r.dataset.round === 'all') setTimeout(allSheet, 260); else startSession({ kind: r.dataset.round }); });
+}
+// Ganzen Stoff eines Fachs gemischt abfragen, auf Wunsch nur ein Teil davon
+function allSheet() {
+  const c = course(), n = cardsOf(c.id).length, noun = c.kind === 'qa' ? 'Aufgaben' : 'Wörter';
+  const opt = (k, t, s) => `<button class="round" data-all="${k}">${ic('book')}<span><b>${t}</b><small>${s}</small></span>${ic('back', 'chev')}</button>`;
+  const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>Ganzen Stoff abfragen</h2><p class="muted">Ladora fragt dich quer durch alle Einheiten, bunt gemischt. Was du noch nicht kennst, kommt als Auswahl.</p>
+    <div class="rounds">${n > 20 ? opt(20, '20 Aufgaben', 'Gemischt, etwa 5 Minuten') : ''}${n > 40 ? opt(40, '40 Aufgaben', 'Gemischt, etwa 10 Minuten') : ''}${opt(0, `Alles (${n} ${noun})`, 'Der komplette Stoff wie bei einer Prüfung')}</div>`);
+  b.addEventListener('click', e => { const r = e.target.closest('[data-all]'); if (!r) return; closeSheet(); startSession({ kind: 'all', n: +r.dataset.all }); });
 }
 $('#goBtn').addEventListener('click', roundSheet);
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (!g) return; e.preventDefault();
   const k = g.dataset.go;
-  if (k === 'rounds') roundSheet(); else if (k === 'node') startSession({ kind: 'node', deck: g.dataset.deck, i: +g.dataset.i }); else startSession({ kind: k });
+  if (k === 'rounds') roundSheet(); else if (k === 'all') allSheet(); else if (k === 'node') startSession({ kind: 'node', deck: g.dataset.deck, i: +g.dataset.i }); else startSession({ kind: k });
 });
 
 /* ---------- Erster Start ---------- */
@@ -187,7 +196,7 @@ function vHome(v) {
     <div class="plan">${todo.map(x => `<a ${x.href ? `href="${x.href}"` : `href="#lektion" data-go="${x.go}"`} class="${isDone(x.id) ? 'done' : ''}"><span class="p-ic">${ic(isDone(x.id) ? 'check' : x.icon)}</span><span class="p-t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${ic('back', 'chev')}</a>`).join('')}</div>
   </section>
   <section class="block">
-    <div class="quick"><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
+    <div class="quick"><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${c.kind === 'qa' && st.total ? `<a href="#" data-go="all">${ic('book')}<b>Ganzen Stoff abfragen</b><small>Alle ${st.total} Aufgaben gemischt</small></a>` : ''}${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
   </section>
   </div><div class="col-b">
   <section class="block week-box">
