@@ -9,9 +9,10 @@ import { vUpload, parseLines } from './upload.js';
 import { vCall } from './call.js';
 import { vGram } from './grammar.js';
 import { vMix } from './mix.js';
+import { initPullToRefresh } from './ptr.js';
 
 const view = $('#view'), root = document.documentElement;
-initCaps(); initSheet(); initMicro();
+initCaps(); initSheet(); initMicro(); initPullToRefresh();
 
 /* ---------- Figuren und Hintergrund nachladen ---------- */
 // Klappt das Nachladen nicht (z. B. offline), bleiben gezeichnete Figuren und der Rest läuft weiter.
