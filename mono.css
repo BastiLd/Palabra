@@ -291,3 +291,9 @@ html[data-style=mono] .gt-t b,html[data-style=mono] .g-th b,html[data-style=mono
 html[data-style=mono] .fig .tri{fill:none}
 html[data-style=mono] .fig .tri,html[data-style=mono] .fig .tri-l,html[data-style=mono] .fig .w,html[data-style=mono] .fig .ar{stroke-width:1.5}
 html[data-style=mono] .ohm-k{border-radius:0;font-weight:500}
+
+html[data-style=mono] .fig.zeit::before{width:1px;left:8px}
+html[data-style=mono] .fig.zeit li::before{box-shadow:inset 0 0 0 1.5px var(--ink);width:11px;height:11px;left:-18px}
+html[data-style=mono] .fig.zeit b{font-weight:600}
+html[data-style=mono] .plan-box{background:none;border-radius:0;box-shadow:inset 0 0 0 1px var(--line2)}
+html[data-style=mono] .plan-box.off{box-shadow:none}

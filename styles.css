@@ -749,3 +749,22 @@ body.focus .toast{bottom:auto}
 .fig-out b{font:800 20px var(--fh);margin-right:6px}
 /* Fünf Fächer passen nebeneinander aufs Handy */
 @media (max-width:480px){.chips.courses{gap:5px}.chips.courses .chip{padding-left:9px;padding-right:9px;font-size:13.5px}html[data-style=mono] .chips.courses .chip{padding-left:8px;padding-right:8px;font-size:13px}}
+
+/* Musik: Zeitstrahl */
+.fig.zeit{list-style:none;padding:0 0 0 22px;margin:20px auto 18px;max-width:420px;position:relative}
+.fig.zeit::before{content:'';position:absolute;left:7px;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--ink)}
+.fig.zeit li{position:relative;padding:5px 0 9px 14px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline}
+.fig.zeit li::before{content:'';position:absolute;left:-20px;top:11px;width:13px;height:13px;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 3px var(--ink)}
+.fig.zeit b{font:800 17px/1.2 var(--fh)}
+.fig.zeit .y{font:600 14.5px var(--fh);color:var(--ink2);text-align:right}
+.fig.zeit small{grid-column:1/-1;color:var(--ink3);font-size:13px}
+@media (max-width:480px){.chips.courses{flex-wrap:wrap;overflow:visible}}
+/* 5-Tage-Plan in der Rundenwahl */
+.plan-box{background:var(--card2);border-radius:12px 14px 11px 13px;padding:14px 14px 8px;margin:6px 0 16px}
+.plan-box.off{background:none;padding:0}
+.plan-top b{display:block;font:800 16px/1.25 var(--fh)}.plan-top small{display:block;color:var(--ink2);font-size:13.5px;margin-top:3px}
+.plan-box .chips{margin-top:10px}
+.plan-box .round{margin-top:6px}
+#pStop{display:block;margin:4px auto 0}
+.mix-next{margin:8px 0 18px;text-align:center}
+.chips.mix-sel{flex-wrap:wrap;overflow:visible}

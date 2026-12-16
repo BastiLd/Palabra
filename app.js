@@ -2,12 +2,13 @@
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
 import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
 import { initCaps, has, onCaps, myFirstName, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL } from './caps.js';
-import { startSession, vLesson, roundInfo, speakable, solution } from './lesson.js';
+import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, MODES } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
 import { vUpload, parseLines } from './upload.js';
 import { vCall } from './call.js';
 import { vGram } from './grammar.js';
+import { vMix } from './mix.js';
 
 const view = $('#view'), root = document.documentElement;
 initCaps(); initSheet(); initMicro();
@@ -70,7 +71,7 @@ onSync(updSync);
 
 /* ---------- Navigation ---------- */
 const GAME_IDS = GAMES.map(g => g.id);
-const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram };
+const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram, mischen: vMix };
 GAME_IDS.forEach(id => routes[id] = vGames);
 const route = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : 'heute';
 const moodFor = n => n === 'anruf' ? 'call' : n === 'lektion' ? 'focus' : (n === 'spiele' || GAME_IDS.includes(n)) ? 'play' : 'calm';
@@ -109,7 +110,13 @@ document.addEventListener('click', e => {
 function roundSheet() {
   const { nx, due, seen } = roundInfo(), c = course();
   const row = (kind, t, s, icon, off) => `<button class="round" data-round="${kind}" ${off ? 'disabled' : ''}>${ic(icon)}<span><b>${t}</b><small>${s}</small></span>${ic('back', 'chev')}</button>`;
-  const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>Wie lange magst du lernen?</h2>
+  const pl = planOf(c.id);
+  const planBox = pl ? `<div class="plan-box"><div class="plan-top"><span><b>5-Tage-Plan · Tag ${Math.min(pl.day, pl.days)} von ${pl.days}</b><small>${pl.todo.length ? `Heute noch ${pl.todo.length} von ${pl.ids.length} neuen ${c.kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft. Jetzt wiederholen.'} · gesamt ${pl.learned} von ${pl.total}</small></span></div>
+      <div class="chips" id="pMode">${Object.entries(MODES).map(([k, t]) => `<button class="chip ${pl.mode === k ? 'on' : ''}" data-v="${k}">${t}</button>`).join('')}</div>
+      <p class="muted small" id="pModeTxt">${MODE_TXT[pl.mode]}</p>${row('plan', 'Plan-Runde', pl.todo.length ? `Die nächsten ${Math.min(pl.todo.length, { kurz: 8, mittel: 6, lang: 4 }[pl.mode] || 6)} neuen ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}` : 'Bekanntes wiederholen', 'flame', false)}
+      <button class="link small" id="pStop">Plan beenden</button></div>`
+    : `<div class="plan-box off">${row('planNew', 'In 5 Tagen alles lernen', `Alle ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}, jeden Tag eine feste Portion`, 'flame', !cardsOf(c.id).length)}</div>`;
+  const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>Wie lange magst du lernen?</h2>${planBox}
     <div class="rounds">
     ${row('auto', 'Normal', nx ? `${esc(nx.deck.title)}, ${nx.node.k === 'lesson' ? 'Lektion ' + nx.node.n : nx.node.k === 'review' ? 'Wiederholung' : 'Test'}` : 'Alles geschafft. Es wird wiederholt.', 'path', !nx && !due)}
     ${row('short', 'Kurz', seen >= 3 ? 'Fünf Aufgaben, nur Bekanntes' : 'Fünf Aufgaben zum Reinkommen', 'bolt', !nx && seen < 3)}
@@ -117,8 +124,20 @@ function roundSheet() {
     ${row('long', 'Lang', 'Eine Lektion und danach wiederholen', 'flame', !nx)}
     ${row('all', 'Ganzen Stoff abfragen', `Alle Einheiten gemischt, ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}`, 'book', !cardsOf(c.id).length)}
     </div>${c.kind === 'lang' ? `<div class="fld dir-set"><span>Abfragen</span><div class="chips" id="rDir"><button class="chip ${S.prefs.dir !== 'fl' ? 'on' : ''}" data-v="de">Deutsch → ${esc(c.name)}</button><button class="chip ${S.prefs.dir === 'fl' ? 'on' : ''}" data-v="fl">${esc(c.name)} → Deutsch</button></div></div>` : ''}<p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
+  b.addEventListener('click', e => {
+    const md = e.target.closest('#pMode .chip'); if (md) { planMode(c.id, md.dataset.v); $$('#pMode .chip', b).forEach(x => x.classList.toggle('on', x === md)); $('#pModeTxt', b).textContent = MODE_TXT[md.dataset.v]; return; }
+    if (e.target.closest('#pStop')) { planStop(c.id); closeSheet(); toast('Plan beendet.'); render(); return; }
+  });
   b.addEventListener('click', e => { const d = e.target.closest('#rDir .chip'); if (d) { S.prefs.dir = d.dataset.v; touch('prefs'); $$('#rDir .chip', b).forEach(x => x.classList.toggle('on', x === d)); return; } });
-  b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); if (r.dataset.round === 'all') setTimeout(allSheet, 260); else startSession({ kind: r.dataset.round }); });
+  b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); if (r.dataset.round === 'all') setTimeout(allSheet, 260); else if (r.dataset.round === 'planNew') setTimeout(planSheet, 260); else startSession({ kind: r.dataset.round }); });
+}
+// 5-Tage-Plan starten: Modus wählen
+const MODE_TXT = { kurz: 'Kurz: jedes Wort einmal schreiben, viele Wörter pro Runde.', mittel: 'Mittel: jedes Wort zweimal schreiben und einmal hören.', lang: 'Lang: jedes Wort fünfmal schreiben, hören und sprechen.' };
+function planSheet() {
+  const c = course(), n = cardsOf(c.id).filter(x => isNew(x)).length, noun = c.kind === 'qa' ? 'Aufgaben' : 'Wörter';
+  const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>In 5 Tagen alles lernen</h2><p class="muted">Noch ${n} neue ${noun}. Jeden Tag kommt etwa ein Fünftel dran, also rund ${Math.ceil(n / 5)}. Alle drei Modi schaffen das in 5 Tagen, sie üben nur unterschiedlich gründlich. Du kannst den Modus jeden Tag wechseln.</p>
+    <div class="rounds">${Object.entries(MODES).map(([k, t]) => `<button class="round" data-m="${k}">${ic(k === 'kurz' ? 'bolt' : k === 'mittel' ? 'path' : 'flame')}<span><b>${t}</b><small>${MODE_TXT[k].split(': ')[1]}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>`);
+  b.addEventListener('click', e => { const r = e.target.closest('[data-m]'); if (!r) return; planStart(c.id, r.dataset.m); closeSheet(); startSession({ kind: 'plan' }); });
 }
 // Ganzen Stoff eines Fachs gemischt abfragen, auf Wunsch nur ein Teil davon
 function allSheet() {
@@ -163,6 +182,7 @@ function vHome(v) {
   const gl = c.kind === 'lang' ? GAMES : GAMES.filter(g => g.id !== 'hoeren'), game = gl[dayNo() % gl.length];
   const todo = [];
   if (nx) todo.push({ id: 'lesson', icon: 'path', t: `${nx.deck.title}: ${nodeName(nx.node)}`, s: nx.node.k === 'lesson' ? `${nx.node.b - nx.node.a} neue ${deckKind(nx.deck) === 'qa' ? 'Aufgaben' : nx.deck.sent ? 'Sätze' : 'Wörter'}` : nx.node.k === 'review' ? 'Die letzten Lektionen gemischt' : 'Alles aus dieser Einheit', go: 'auto' });
+  const pln = planOf(cid); if (pln) todo.unshift({ id: 'plan', icon: 'flame', t: `5-Tage-Plan: Tag ${Math.min(pln.day, pln.days)} von ${pln.days}`, s: pln.todo.length ? `Heute noch ${pln.todo.length} neue, Modus ${MODES[pln.mode]}` : 'Heutige Portion geschafft', go: 'plan' });
   if (st.due) todo.push({ id: 'review', icon: 'repeat', t: 'Wiederholen', s: `${st.due} ${st.due === 1 ? 'Karte ist' : 'Karten sind'} heute fällig`, go: 'review' });
   todo.push({ id: 'game', icon: 'game', t: `Spiel: ${game.name}`, s: game.sub, href: '#' + game.id });
   if (c.kind === 'lang') todo.push({ id: 'call', icon: 'phone', t: 'Kurz telefonieren', s: 'Zwei Minuten sprechen üben', href: '#anruf' });
@@ -196,7 +216,7 @@ function vHome(v) {
     <div class="plan">${todo.map(x => `<a ${x.href ? `href="${x.href}"` : `href="#lektion" data-go="${x.go}"`} class="${isDone(x.id) ? 'done' : ''}"><span class="p-ic">${ic(isDone(x.id) ? 'check' : x.icon)}</span><span class="p-t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${ic('back', 'chev')}</a>`).join('')}</div>
   </section>
   <section class="block">
-    <div class="quick"><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${c.kind === 'qa' && st.total ? `<a href="#" data-go="all">${ic('book')}<b>Ganzen Stoff abfragen</b><small>Alle ${st.total} Aufgaben gemischt</small></a>` : ''}${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
+    <div class="quick"><a href="#mischen">${ic('grid')}<b>Alles mischen</b><small>Fächer wie in der Schule</small></a><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${c.kind === 'qa' && st.total ? `<a href="#" data-go="all">${ic('book')}<b>Ganzen Stoff abfragen</b><small>Alle ${st.total} Aufgaben gemischt</small></a>` : ''}${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
   </section>
   </div><div class="col-b">
   <section class="block week-box">

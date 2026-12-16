@@ -1,6 +1,7 @@
 // Übungen: Karten wischen, Paare, Auswahl, Wortkacheln, Diktat, Tippen, Nachsprechen, Fehler korrigieren.
 // Grundsatz: Kacheln und Auswahl nur zum Einstieg, danach wird getippt. Fehler kosten nichts, sie kommen nur früher wieder.
-import { S, course, decks, deckById, deckKind, cardsOf, P, isNew, grade, acceptAlt, dropAlt, dueCards, nodes, doneOf, completeNode, nextLesson, addXp, markDone, hintOf, setHint, flush, xpToday } from './store.js';
+import { S, course, decks, deckById, deckKind, cardsOf, P, isNew, dayNo, iso, grade, acceptAlt, dropAlt, dueCards, nodes, doneOf, completeNode, nextLesson, addXp, markDone, hintOf, setHint, flush, xpToday } from './store.js';
+import { EPOCHEN } from './musik.js';
 import { confirmSheet, $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, toast, confetti, shake, bump, charBar, glowField, reduced } from './ui.js';
 import { say, stopSay, canSay, has, dictate, askJson, aiMsg } from './caps.js';
 
@@ -52,7 +53,7 @@ export function judge(input, card, { qa = false, strict = false, de = false } = 
   const target = qa || de ? card.b : card.f, vs = [...variants(target), ...(S.alt[card.id] || [])], sol = solution(target);
   if (!String(input).trim()) return { ok: false, sol };
   if (qa && strict) { if (vs.some(v => strictN(v) === strictN(input))) return { ok: true }; return { ok: false, sol, note: vs.some(v => plain(v) === plain(input)) ? 'Fast. Hier kommt es genau auf Akzent und Großschreibung an.' : '' }; }
-  if (qa && (deckById(card.deck) || {}).course === 'ph') return physJudge(input, vs, sol);
+  if (qa && ['ph', 'mu'].includes((deckById(card.deck) || {}).course)) return physJudge(input, vs, sol);
   if (qa) return { ok: vs.some(v => mathN(v) === mathN(input)), sol };
   const a = norm(input);
   if (vs.some(v => norm(v) === a) || norm(target) === a) return { ok: true };
@@ -108,6 +109,44 @@ function lessonItems(deck, cs, withRule, n) {
   if (n % 3 === 0 && speechOk(deck) && !muted('speak') && sh[2]) out.push(item('speak', sh[2], deck));
   return out;
 }
+/* ---------- 5-Tage-Plan: alle Karten eines Fachs in wenigen Tagen ---------- */
+// Jeden Tag kommt eine feste Portion neuer Karten dran (Rest geteilt durch die übrigen Tage).
+// Modus: kurz = 1-mal schreiben, mittel = 2-mal, lang = 5-mal pro Wort.
+export const MODES = { kurz: 'Kurz', mittel: 'Mittel', lang: 'Lang' };
+const PLAN = 'palabra.plan';
+const planAll = () => { try { return JSON.parse(localStorage.getItem(PLAN) || '{}'); } catch { return {}; } };
+const planSave = a => { try { localStorage.setItem(PLAN, JSON.stringify(a)); } catch { } };
+export function planOf(cid = S.prefs.course) {
+  const all = planAll(), pl = all[cid]; if (!pl) return null;
+  const cs = cardsOf(cid), day = dayNo() - pl.start + 1, today = iso();
+  if (!pl.today || pl.today.d !== today) {
+    const fresh = cs.filter(c => isNew(c)), left = Math.max(1, pl.days - day + 1);
+    pl.today = { d: today, ids: fresh.slice(0, Math.ceil(fresh.length / left)).map(c => c.id) }; all[cid] = pl; planSave(all);
+  }
+  const ids = pl.today.ids, newIds = new Set(cs.filter(c => isNew(c)).map(c => c.id)), todo = ids.filter(id => newIds.has(id));
+  return { ...pl, day, ids, todo, doneToday: ids.length - todo.length, total: cs.length, learned: cs.length - newIds.size };
+}
+export function planStart(cid, mode, days = 5) { const all = planAll(); all[cid] = { start: dayNo(), days, mode }; planSave(all); }
+export function planMode(cid, mode) { const all = planAll(); if (all[cid]) { all[cid].mode = mode; planSave(all); } }
+export function planStop(cid) { const all = planAll(); delete all[cid]; planSave(all); }
+// Gleiche Karte nie zweimal direkt hintereinander
+function spread(items) {
+  const out = [...items];
+  for (let i = 1; i < out.length; i++) if (out[i].card && out[i - 1].card && out[i].card.id === out[i - 1].card.id) { const j = out.findIndex((x, k) => k > i && (!x.card || x.card.id !== out[i].card.id)); if (j > 0) [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+function planItems(cs, mode) {
+  const d = c => deckById(c.deck), out = [], add = (t, c) => out.push(item(t, c, d(c)));
+  const qa = deckKind(d(cs[0])) === 'qa', writes = { kurz: 1, mittel: 2, lang: 5 }[mode] || 2;
+  out.push({ type: 'cards', deck: d(cs[0]), cards: cs });
+  if (qa) { cs.forEach(c => add('choice', c)); for (let w = 0; w < Math.min(writes, 3); w++) shuffle(cs).forEach(c => add(d(c).mc ? 'choice' : 'type', c)); return spread(out); }
+  const sent = c => !!d(c).sent, words = cs.filter(c => !sent(c));
+  if (words.length >= 3) out.push({ type: 'pairs', deck: d(words[0]), cards: words.slice(0, 6) });
+  shuffle(cs).forEach((c, i) => add(sent(c) && c.f.split(' ').length >= 3 ? 'tiles' : i % 2 ? 'choiceR' : 'choice', c));
+  for (let w = 0; w < writes; w++) shuffle(cs).forEach((c, i) => add(w === 1 && i % 2 === 0 && speechOk(d(c)) && !muted('listen') ? 'listen' : 'type', c));
+  const sp = cs.filter(c => speechOk(d(c))); if (mode !== 'kurz' && sp.length && !muted('speak')) add('speak', sp[0]); if (mode === 'lang' && sp[1] && !muted('speak')) add('speak', sp[1]);
+  return spread(out);
+}
 const weakFirst = cs => [...cs].sort((a, b) => P(a.id)[0] - P(b.id)[0] || P(b.id)[3] - P(a.id)[3]);
 function reviewItems(cs) {
   return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(d.mc || P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && !muted('listen') && Math.random() < .25 ? 'listen' : 'type'), c, d); });
@@ -129,6 +168,23 @@ function build(sess) {
     return { title: 'Kurze Runde', items: reviewItems(cs), bonus: 4, mark: 'short' };
   }
   if (sess.kind === 'cards') { const all = cardsOf(null).filter(c => sess.ids.includes(c.id)).slice(0, 30); return all.length ? { title: sess.title || 'Gezielt üben', items: reviewItems(all).map(it => sess.write && it.type === 'choice' ? { ...it, type: 'type' } : it), bonus: 5 } : null; }
+  if (sess.kind === 'plan') {
+    const pl = planOf(cid); if (!pl) return null;
+    const per = { kurz: 8, mittel: 6, lang: 4 }[pl.mode] || 6, ids = pl.todo.slice(0, per);
+    if (!ids.length) { const r = build({ kind: 'review' }); return r || build({ kind: 'short' }); }
+    const cs = cardsOf(cid).filter(c => ids.includes(c.id));
+    return { title: `Tag ${Math.min(pl.day, pl.days)} von ${pl.days} · ${MODES[pl.mode] || 'Mittel'}`, items: planItems(cs, pl.mode), bonus: 5 };
+  }
+  if (sess.kind === 'mix') {
+    const cids = sess.courses && sess.courses.length ? sess.courses : [cid], n = sess.n || 15, per = Math.ceil(n / cids.length), pick = [];
+    cids.forEach(k => {
+      const cs = cardsOf(k); if (!cs.length) return;
+      const due = shuffle(dueCards(k)), seen = shuffle(cs.filter(c => !isNew(c) && !due.includes(c))), fresh = cs.filter(c => isNew(c));
+      pick.push(...[...due, ...seen, ...fresh].slice(0, per));
+    });
+    const cs = shuffle(pick).slice(0, n);
+    return cs.length ? { title: sess.title || 'Gemischt', items: spread(reviewItems(cs)), bonus: 8 } : null;
+  }
   if (sess.kind === 'all') { const all = shuffle(cardsOf(cid)), cs = sess.n ? all.slice(0, sess.n) : all; return cs.length ? { title: 'Ganzer Stoff', items: reviewItems(cs), bonus: 10 } : null; }
   if (sess.kind === 'long') { const nx = nextLesson(cid); if (!nx) return build({ kind: 'review' }); const a = build({ kind: 'node', deck: nx.deck.id, i: nx.i }); const due = dueCards(cid).slice(0, 8); a.items.push(...reviewItems(due)); a.title += ' und Wiederholen'; return a; }
   return null;
@@ -144,7 +200,7 @@ const coach = (html, who = 'ladore') => `<div class="coach"><div class="stage" d
 const LANGNAME = { es: 'Spanisch', en: 'Englisch', de: 'Deutsch' };
 export function vLesson(v, ctx) {
   const sess = pending || { kind: 'auto' }; pending = null;
-  let plan = sess.kind === 'auto' ? (() => { const nx = nextLesson(); return nx ? build({ kind: 'node', deck: nx.deck.id, i: nx.i }) : build({ kind: 'review' }); })() : build(sess);
+  let plan = sess.kind === 'auto' ? (() => { const pl = planOf(); if (pl && pl.todo.length) return build({ kind: 'plan' }); const nx = nextLesson(); return nx ? build({ kind: 'node', deck: nx.deck.id, i: nx.i }) : build({ kind: 'review' }); })() : build(sess);
   if (!plan || !plan.items.length) { v.innerHTML = `<div class="end"><h1>Gerade nichts zu tun</h1><p class="lead">Für diese Auswahl gibt es im Moment keine Aufgaben. Schau im Lernpfad vorbei oder lade ein neues Blatt hoch.</p><a class="btn big" href="#pfad">Zum Lernpfad</a></div>`; return; }
   document.body.classList.add('focus');
   const back = ['heute', 'pfad', 'vokabeln', 'upload', 'ich'].includes(ctx && ctx.from) ? ctx.from : 'pfad';
@@ -296,6 +352,7 @@ export function figure(fig) {
     <p class="fig-out" aria-live="polite">${OHM_TIP}</p>`;
   if (fig === 'knoten') return `<div class="fig knoten"><svg viewBox="0 0 260 150" aria-hidden="true"><path class="w" d="M20 40 L130 75 M20 115 L130 75 M130 75 L240 75"/><path class="ar" d="M66 47 l12 7 -13 4 M66 104 l13 -3 -10 9 M188 69 l11 6 -11 6"/><circle cx="130" cy="75" r="7"/>
     <text x="34" y="28">3 A</text><text x="34" y="142">4 A</text><text x="196" y="62">7 A</text><text x="104" y="104">Knoten</text></svg></div><p class="fig-out">Zufluss 3 A + 4 A = Abfluss 7 A</p>`;
+  if (fig === 'zeit') return `<ol class="fig zeit">${EPOCHEN.map(([n, y, s]) => `<li><b>${esc(n)}</b><span class="y">${esc(y)}</span>${s ? `<small>${esc(s)}</small>` : ''}</li>`).join('')}</ol>`;
   return '';
 }
 export function wireFigure(box) {
