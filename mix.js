@@ -25,10 +25,10 @@ export function vMix(v) {
   const name = id => (COURSES.find(c => c.id === id) || {}).name || id;
   v.innerHTML = `<section class="page-head"><p class="kicker">Wie in der Schule</p><h1>Alles <span class="swash">mischen</span></h1>
     <p class="lead">Reihum fragt dich Ladora zuerst ein Fach im Fokus, dann zwei Fächer zusammen und dann alles gemischt. So musst du jederzeit alles können.</p></section>
-    <div class="fld"><span>Welche Fächer?</span><div class="chips mix-sel" role="group" aria-label="Fächer">${all.map(c => `<button class="chip ${sel.includes(c.id) ? 'on' : ''}" aria-pressed="${sel.includes(c.id)}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
+    <div class="fld mix-pick"><span>Nur diese Fächer abfragen <b>(${sel.length} von ${all.length})</b></span><p class="muted small">Tipp ein Fach an, um es dazu- oder wegzunehmen.</p><div class="chips mix-sel" role="group" aria-label="Fächer">${all.map(c => `<button class="chip ${sel.includes(c.id) ? 'on' : ''}" aria-pressed="${sel.includes(c.id)}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div><div class="mix-quick"><button class="link small" id="mxAll">Alle auswählen</button><button class="link small" id="mxOne">Nur eines auswählen</button></div></div>
     <button class="btn big block" id="mxGo">${ic('play')}<span>Nächste Runde: ${esc(step[1])}</span></button>
     <p class="muted small mix-next">Danach kommt: ${esc(STEPS[((m.i || 0) + 1) % STEPS.length][1])}.</p>
-    <div class="rounds">${STEPS.map(([k, t]) => `<button class="round" data-k="${k}">${ic(k === 'eins' ? 'path' : k === 'zwei' ? 'repeat' : 'bolt')}<span><b>${t}</b><small>${k === 'eins' ? '15 Aufgaben aus einem Fach' : k === 'zwei' ? '15 Aufgaben aus zwei Fächern' : `15 Aufgaben aus ${sel.length} Fächern`}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>
+    <div class="rounds">${STEPS.map(([k, t]) => `<button class="round" data-k="${k}">${ic(k === 'eins' ? 'path' : k === 'zwei' ? 'repeat' : 'bolt')}<span><b>${t}</b><small>${k === 'eins' ? '15 Aufgaben aus einem Fach' : k === 'zwei' ? '15 Aufgaben aus zwei Fächern' : `15 Aufgaben aus ${sel.length === 1 ? name(sel[0]) : sel.map(name).join(', ')}`}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>
     ${m.last ? `<p class="muted small">Zuletzt: ${m.last.map(name).map(esc).join(', ')}</p>` : ''}`;
   const go = (kind, adv) => {
     const cs = pickCourses(kind, sel, m); if (!cs.length) return;
@@ -38,6 +38,8 @@ export function vMix(v) {
   v.onclick = e => {
     const c = e.target.closest('.mix-sel .chip');
     if (c) { const id = c.dataset.c; sel = sel.includes(id) ? (sel.length > 1 ? sel.filter(x => x !== id) : sel) : [...sel, id]; save({ ...m, sel }); vMix(v); return; }
+    if (e.target.closest('#mxAll')) { sel = all.map(c => c.id); save({ ...m, sel }); vMix(v); return; }
+    if (e.target.closest('#mxOne')) { sel = [sel[0]]; save({ ...m, sel }); vMix(v); return; }
     if (e.target.closest('#mxGo')) return go(step[0], true);
     const r = e.target.closest('[data-k]'); if (r) go(r.dataset.k, false);
   };

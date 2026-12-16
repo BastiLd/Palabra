@@ -133,12 +133,12 @@ function roundSheet() {
 }
 // 5-Tage-Plan starten: Modus wählen
 const modeTxt = (m, left) => MODE_TXT[m] + (left ? ` Für den Rest von heute etwa ${Math.max(1, Math.round(left * MODE_PACE[m]))} Minuten.` : '');
-const MODE_TXT = { kurz: 'Kurz: Zuordnen, Hören und Sätze bauen, am Ende nur einmal schreiben.', mittel: 'Mittel: dazu umgekehrt zuordnen und sprechen, am Ende zweimal schreiben.', lang: 'Lang: alles in beide Richtungen, mehr Sprechen, am Ende dreimal schreiben.' };
+const MODE_TXT = { kurz: 'Kurz: 5 Wörter, zuordnen und je eine Hör- oder Bau-Aufgabe, am Ende einmal schreiben.', mittel: 'Mittel: 6 Wörter, zuordnen, hören, bauen und sprechen, am Ende zweimal schreiben.', lang: 'Lang: 6 Wörter, alles in beide Richtungen, am Ende dreimal schreiben.' };
 function planSheet() {
   const c = course(), n = cardsOf(c.id).filter(x => isNew(x)).length, noun = c.kind === 'qa' ? 'Aufgaben' : 'Wörter';
   const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>In 5 Tagen alles lernen</h2><p class="muted">Noch ${n} neue ${noun}. Jeden Tag kommt eine feste Portion dran, gedacht sind etwa ${PLAN_MIN} Minuten am Tag. In jeder Runde übst du zuerst mit Zuordnen, Hören und Sätze bauen, geschrieben wird erst ganz am Schluss. Den Modus kannst du für jede Runde wechseln.</p>
     <div class="fld"><span>Wie viele Tage?</span><div class="chips" id="pDays"><button class="chip on" data-v="5">5 Tage, ${Math.ceil(n / 5)} pro Tag</button><button class="chip" data-v="6">6 Tage, ${Math.ceil(n / 6)} pro Tag</button></div></div>
-    <div class="rounds">${Object.entries(MODES).map(([k, t]) => `<button class="round" data-m="${k}">${ic(k === 'kurz' ? 'bolt' : k === 'mittel' ? 'path' : 'flame')}<span><b>${t} · etwa ${k === 'kurz' ? 4 : k === 'mittel' ? 7 : 10} Minuten pro Runde</b><small>${MODE_TXT[k].split(': ')[1]}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>`);
+    <div class="rounds">${Object.entries(MODES).map(([k, t]) => `<button class="round" data-m="${k}">${ic(k === 'kurz' ? 'bolt' : k === 'mittel' ? 'path' : 'flame')}<span><b>${t} · etwa ${k === 'kurz' ? '2 bis 3' : k === 'mittel' ? 5 : 8} Minuten pro Runde</b><small>${MODE_TXT[k].split(': ')[1]}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>`);
   let days = 5;
   b.addEventListener('click', e => { const dchip = e.target.closest('#pDays .chip'); if (dchip) { days = +dchip.dataset.v; $$('#pDays .chip', b).forEach(x => x.classList.toggle('on', x === dchip)); return; } const r = e.target.closest('[data-m]'); if (!r) return; planStart(c.id, r.dataset.m, days); closeSheet(); startSession({ kind: 'plan' }); });
 }

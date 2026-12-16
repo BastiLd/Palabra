@@ -6,7 +6,8 @@ export const COURSES = [
   { id: 'de', name: 'Deutsch', lang: 'de', kind: 'qa', hello: 'Hallo', ask: 'Antwort' },
   { id: 'ma', name: 'Mathe', lang: 'de', kind: 'qa', hello: 'Hallo', ask: 'Ergebnis' },
   { id: 'ph', name: 'Physik', lang: 'de', kind: 'qa', hello: 'Hallo', ask: 'Antwort' },
-  { id: 'mu', name: 'Musik', lang: 'de', kind: 'qa', hello: 'Hallo', ask: 'Antwort' }
+  { id: 'mu', name: 'Musik', lang: 'de', kind: 'qa', hello: 'Hallo', ask: 'Antwort' },
+  { id: 'bw', name: 'BW', lang: 'de', kind: 'qa', hello: 'Hallo', ask: 'Antwort' }
 ];
 export const STARTER = [
   { id: 'st-es-basics', course: 'es', title: 'Grundlagen', sub: 'Begrüßen und sich vorstellen', cards: [

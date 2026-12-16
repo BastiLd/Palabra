@@ -12,7 +12,7 @@ const PROMPT = () => `Du liest Schulunterlagen eines deutschsprachigen Schülers
 Antworte NUR mit JSON in genau dieser Form:
 {"fach":"es","titel":"kurzer Titel, z. B. Unidad 3: Essen","karten":[{"f":"Begriff in der Fremdsprache, mit Artikel wie auf dem Blatt","b":"deutsche Bedeutung","en":"ähnliches oder gleichbedeutendes englisches Wort, wenn es beim Merken hilft","g":"Zwischenüberschrift auf dem Blatt"}],"saetze":[{"f":"ganzer Satz in der Fremdsprache","b":"deutsche Übersetzung"}],"hausuebung":[{"titel":"was zu tun ist","bis":"JJJJ-MM-TT oder leer"}],"hinweis":"ein kurzer Satz, falls etwas unleserlich war, sonst leer"}
 Regeln:
-- "fach" ist es (Spanisch), en (Englisch), de (Deutsch-Grammatik), ma (Mathe), ph (Physik) oder mu (Musik).
+- "fach" ist es (Spanisch), en (Englisch), de (Deutsch-Grammatik), ma (Mathe), ph (Physik), mu (Musik) oder bw (Betriebswirtschaft).
 - Übernimm nur, was wirklich dasteht. Erfinde nichts dazu. Steht keine Übersetzung da, übersetze selbst ins Deutsche.
 - Lies Listen vollständig und in der Reihenfolge des Blatts. Lass keinen Eintrag aus.
 - "en" und "g" sind freiwillig. Lass "en" weg, wenn kein englisches Wort hilft. Gib "g" nur beim ersten Begriff nach einer neuen Zwischenüberschrift an und lass es sonst weg.

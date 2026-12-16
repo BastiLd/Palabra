@@ -53,7 +53,7 @@ export function judge(input, card, { qa = false, strict = false, de = false } = 
   const target = qa || de ? card.b : card.f, vs = [...variants(target), ...(S.alt[card.id] || [])], sol = solution(target);
   if (!String(input).trim()) return { ok: false, sol };
   if (qa && strict) { if (vs.some(v => strictN(v) === strictN(input))) return { ok: true }; return { ok: false, sol, note: vs.some(v => plain(v) === plain(input)) ? 'Fast. Hier kommt es genau auf Akzent und Großschreibung an.' : '' }; }
-  if (qa && ['ph', 'mu'].includes((deckById(card.deck) || {}).course)) return physJudge(input, vs, sol);
+  if (qa && ['ph', 'mu', 'bw'].includes((deckById(card.deck) || {}).course)) return physJudge(input, vs, sol);
   if (qa) return { ok: vs.some(v => mathN(v) === mathN(input)), sol };
   const a = norm(input);
   if (vs.some(v => norm(v) === a) || norm(target) === a) return { ok: true };
@@ -114,7 +114,7 @@ function lessonItems(deck, cs, withRule, n) {
 // Modus: kurz = 1-mal schreiben, mittel = 2-mal, lang = 5-mal pro Wort.
 export const MODES = { kurz: 'Kurz', mittel: 'Mittel', lang: 'Lang' };
 export const PLAN_MIN = 30;                                             // Ziel: so viele Minuten am Tag
-export const MODE_PACE = { kurz: .55, mittel: 1.1, lang: 1.5 };         // Minuten pro neuem Wort, grob
+export const MODE_PACE = { kurz: .5, mittel: .8, lang: 1.3 };         // Minuten pro neuem Wort, grob
 const TIME = 'palabra.time';
 export const timeToday = () => { try { const t = JSON.parse(localStorage.getItem(TIME) || '{}'); return t.d === iso() ? t.s || 0 : 0; } catch { return 0; } };
 const addTime = s => { try { localStorage.setItem(TIME, JSON.stringify({ d: iso(), s: timeToday() + Math.max(0, Math.min(s, 3600)) })); } catch { } };
@@ -152,11 +152,11 @@ function planItems(cs, mode, rev = [], known = false) {
     if (!known) out.push({ type: 'cards', deck: lang, cards: cs });
     if (cs.length >= 3) out.push({ type: 'pairs', deck: lang, cards: cs.slice(0, 6) });
     if (!known) shuffle(cs).forEach(c => add('choice', c));
-    if (hear) shuffle(canHear).slice(0, mode === 'kurz' ? half : cs.length).forEach(c => add('hear', c));
-    shuffle(cs).forEach((c, i) => buildIt(c, i % 2 === 1));
+    // Kurz: nach dem Kennenlernen nur noch EINE weitere Aufgabe pro Wort (abwechselnd Hören und Bauen). Mittel: Hören für die Hälfte und Bauen für alle. Lang: alles, in beide Richtungen.
+    if (mode === 'kurz') shuffle(cs).forEach((c, i) => hear && speechOk(d(c)) && i % 2 === 0 ? add('hear', c) : buildIt(c, i % 4 === 1));
+    else { if (hear) shuffle(canHear).slice(0, mode === 'mittel' ? half : cs.length).forEach(c => add('hear', c)); shuffle(cs).forEach((c, i) => buildIt(c, i % 2 === 1)); }
     rev.forEach((c, i) => buildIt(c, i % 2 === 0));
-    if (mode !== 'kurz') { if (cs.length > 6) out.push({ type: 'pairs', deck: lang, cards: cs.slice(6) }); shuffle(cs).forEach((c, i) => buildIt(c, i % 2 === 0)); }
-    if (mode === 'lang') { if (cs.length >= 3) out.push({ type: 'pairs', deck: lang, cards: shuffle(cs).slice(0, 6) }); shuffle(cs).forEach(c => add('choice', c, { flip: true })); }
+    if (mode === 'lang') { if (cs.length >= 3) out.push({ type: 'pairs', deck: lang, cards: shuffle(cs).slice(0, 6) }); shuffle(cs).forEach((c, i) => buildIt(c, i % 2 === 0)); }
     if (speak && mode !== 'kurz') shuffle(canHear).slice(0, mode === 'lang' ? 2 : 1).forEach(c => add('speak', c));
     const mid = spread(out), end = [];
     weakFirst(shuffle(cs)).slice(0, { kurz: 1, mittel: 2, lang: 3 }[mode] || 2).forEach(c => end.push(item('type', c, d(c), { plan: true })));
@@ -195,14 +195,14 @@ function build(sess) {
   if (sess.kind === 'cards') { const all = cardsOf(null).filter(c => sess.ids.includes(c.id)).slice(0, 30); return all.length ? { title: sess.title || 'Gezielt üben', items: reviewItems(all).map(it => sess.write && it.type === 'choice' ? { ...it, type: 'type' } : it), bonus: 5 } : null; }
   if (sess.kind === 'plan') {
     const pl = planOf(cid); if (!pl) return null;
-    const per = { kurz: 8, mittel: 6, lang: 6 }[pl.mode] || 6, ids = pl.todo.slice(0, per), all = cardsOf(cid);
+    const per = { kurz: 5, mittel: 6, lang: 6 }[pl.mode] || 6, ids = pl.todo.slice(0, per), all = cardsOf(cid);
     const title = `Tag ${Math.min(pl.day, pl.days)} von ${pl.days} · ${MODES[pl.mode] || 'Mittel'}`;
     // Portion geschafft: Gelerntes festigen, das Wackeligste zuerst
     if (!ids.length) { const old = weakFirst(shuffle(all.filter(c => !isNew(c)))).slice(0, per); return old.length ? { title: title + ' · Festigen', items: planItems(old, pl.mode, [], true), bonus: 5, plan: true } : null; }
     const cs = all.filter(c => ids.includes(c.id));
     // Ein paar Wörter von vorher mischen sich dazu, damit nichts verloren geht
     const due = dueCards(cid).filter(c => !ids.includes(c.id)), older = shuffle(all.filter(c => !isNew(c) && !ids.includes(c.id) && !due.includes(c)));
-    const rev = [...shuffle(due), ...older].slice(0, { kurz: 2, mittel: 3, lang: 4 }[pl.mode] || 2);
+    const rev = [...shuffle(due), ...older].slice(0, { kurz: 1, mittel: 2, lang: 3 }[pl.mode] || 1);
     return { title, items: planItems(cs, pl.mode, rev), bonus: 5, plan: true };
   }
   if (sess.kind === 'mix') {
@@ -264,8 +264,10 @@ export function vLesson(v, ctx) {
   lb.addEventListener('click', e => {
     const b = e.target.closest('[data-cant]'); if (!b || phase !== 'answer') return;
     const k = b.dataset.cant; muteFor(k); stopSay();
-    for (let j = i; j < items.length; j++) if (items[j].type === k) items[j] = { ...items[j], type: 'type' };
-    toast(k === 'listen' ? 'Okay, eine Stunde lang keine Hör-Aufgaben. Du schreibst stattdessen.' : 'Okay, eine Stunde lang keine Sprech-Aufgaben. Du schreibst stattdessen.', 4500, ['Rückgängig', () => muteFor(k, 0)]);
+    // Alle Hör- bzw. Sprech-Aufgaben dieser Runde ersetzen: in Plan-Runden durch Zuordnen, sonst durch Schreiben
+    const kinds = k === 'listen' ? ['listen', 'hear'] : ['speak']; let n = 0;
+    for (let j = i; j < items.length; j++) if (kinds.includes(items[j].type)) { const x = items[j]; items[j] = x.plan || x.type === 'hear' ? { ...x, type: 'choice', flip: n++ % 2 === 0 } : { ...x, type: 'type' }; }
+    toast(k === 'listen' ? 'Okay, eine Stunde lang keine Hör-Aufgaben.' : 'Okay, eine Stunde lang keine Sprech-Aufgaben.', 4500, ['Rückgängig', () => muteFor(k, 0)]);
     show();
   });
   function finish(res) {

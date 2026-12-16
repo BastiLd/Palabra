@@ -776,3 +776,6 @@ body.focus .toast{bottom:auto}
 .day-box{max-width:420px;margin:18px auto 4px;text-align:center}.day-box p{margin:0 0 8px;font-size:15px}
 .day-box .meter{display:block;height:8px;border-radius:5px;background:var(--depth);overflow:hidden}.day-box .meter i{display:block;height:100%;background:var(--acc);border-radius:5px}
 .plan-top small+small{margin-top:1px}
+
+.mix-pick>span b{font-weight:600;color:var(--ink2)}.mix-pick p{margin:2px 0 8px}.mix-quick{display:flex;gap:16px;margin-top:4px}
+.chips.mix-sel .chip:not(.on){opacity:.55;text-decoration:line-through;text-decoration-thickness:1.5px}
