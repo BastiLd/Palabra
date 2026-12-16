@@ -77,6 +77,7 @@ export function unlockSpeech() {
   try { if (!('speechSynthesis' in window) || unlockSpeech.done) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); unlockSpeech.done = true; } catch { }
 }
 export function initCaps() {
+  audioMode('playback');
   document.addEventListener('pointerdown', unlockSpeech, { once: true, passive: true });
   P.sample = use('sample').then(async s => {
     if (s) aiSource = 'claude';
@@ -130,7 +131,23 @@ export function stopSay() {
   try { window.speechSynthesis && speechSynthesis.cancel(); } catch { }
 }
 const VOICE = { es: 'es-ES', en: 'en-GB', de: 'de-DE' };
+// Am iPhone bestimmt die „Audio-Sitzung“ die Lautstärke: nach einer Mikrofon-Aufnahme bliebe alles leise (Hörer-Modus).
+// Darum außerhalb von Aufnahmen immer auf Wiedergabe stellen. Das spielt auch bei Stummschalter.
+export const audioMode = t => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch { } };
+// Stimme wählen: keine Spaß-Stimmen (Eddy, Flo, Grandma … nuscheln und sind schnell), lieber die hochwertigen.
+const BAD_V = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+const GOOD_V = { es: /^(Mónica|Monica|Marisol|Jorge|Paulina|Google español|Microsoft (Elvira|Alvaro|Helena))/i, en: /^(Daniel|Kate|Serena|Arthur|Martha|Google UK|Microsoft (Sonia|Ryan|Libby))/i, de: /^(Anna|Petra|Markus|Viktor|Google Deutsch|Microsoft (Katja|Conrad))/i };
+const voiceCache = {};
+try { window.speechSynthesis && speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { for (const k in voiceCache) delete voiceCache[k]; }); } catch { }
+export function pickVoice(lang, list) {
+  const vs = list || speechSynthesis.getVoices(), full = (VOICE[lang] || lang).toLowerCase(), L = v => String(v.lang || '').replace('_', '-').toLowerCase();
+  if (!list && voiceCache[lang]) return voiceCache[lang];
+  const cand = vs.filter(v => L(v).startsWith(lang)); if (!cand.length) return null;
+  const score = v => { const n = v.name + ' ' + (v.voiceURI || ''); return (BAD_V.test(v.name) ? -60 : 0) + (L(v) === full ? 20 : 0) + (/enhanced|premium|erweitert|natural|neural/i.test(n) ? 15 : 0) + (GOOD_V[lang] && GOOD_V[lang].test(v.name) ? 10 : 0) + (/siri/i.test(n) ? 6 : 0) + (/compact/i.test(n) ? -2 : 0); };
+  const best = [...cand].sort((a, b) => score(b) - score(a))[0]; if (!list) voiceCache[lang] = best; return best;
+}
 export function say(text, { lang = 'es', rate = 1, btn, onend } = {}) {
+  let wasBusy = false; try { wasBusy = !!(window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)); } catch { }
   stopSay(); const id = sayId; text = String(text || '').replace(/[_…]+/g, ' ').trim();
   let fin = false;
   const done = () => { if (fin) return; fin = true; btn && btn.classList.remove('playing'); onend && onend(); };
@@ -145,11 +162,16 @@ export function say(text, { lang = 'es', rate = 1, btn, onend } = {}) {
   }
   if (ttsOff || !('speechSynthesis' in window)) { done(); return; }
   try {
-    const u = new SpeechSynthesisUtterance(text), full = VOICE[lang] || lang; u.lang = full; u.rate = Math.max(.4, Math.min(1.3, rate * .92));
-    const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang === full) || vs.find(v => v.lang && v.lang.startsWith(lang)); if (v) u.voice = v;
-    u.onend = u.onerror = () => { if (id === sayId) done(); else done(); };
-    setTimeout(done, 2500 + text.length * 110);
-    speechSynthesis.speak(u);
+    audioMode('playback');
+    // Kurze Wörter („la“, „el día“) noch etwas langsamer, sonst sind sie vorbei, bevor man hinhört
+    const short = text.split(/\s+/).length <= 2, u = new SpeechSynthesisUtterance(text), full = VOICE[lang] || lang;
+    u.lang = full; u.volume = 1; u.pitch = 1; u.rate = Math.max(.45, Math.min(1.2, rate * .82 * (short ? .9 : 1)));
+    const v = pickVoice(lang); if (v) { u.voice = v; u.lang = v.lang.replace('_', '-'); }
+    u.onend = u.onerror = () => done();
+    setTimeout(done, 3000 + text.length * 140);
+    // Direkt nach einem Abbruch verschluckt Safari den Anfang: kurz warten, bis die alte Ausgabe wirklich weg ist
+    const go = () => { if (id !== sayId) return done(); try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch { done(); } };
+    if (wasBusy) setTimeout(go, 90); else go();
   } catch { done(); }
 }
 
@@ -183,15 +205,15 @@ function recEngine(fire) {
     start(o = {}) {
       return new Promise(async (res, rej) => {
         const ctx = audioCtx(); if (!ctx) return rej({ code: 'unavailable' });
-        let stream; fire('s', { state: 'starting' });
+        let stream; fire('s', { state: 'starting' }); audioMode('play-and-record');
         try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-        catch (e) { fire('s', { state: 'idle', reason: 'not_granted' }); return rej({ code: 'not_granted' }); }
+        catch (e) { audioMode('playback'); fire('s', { state: 'idle', reason: 'not_granted' }); return rej({ code: 'not_granted' }); }
         const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [], t0 = performance.now();
         let spoke = false, last = t0, floor = 0, nf = 0, done = false;
         const lang = o.language || 'es';
         const finish = async () => {
           if (done) return; done = true; cur = null;
-          try { proc.disconnect(); src.disconnect(); } catch { } stream.getTracks().forEach(t => t.stop());
+          try { proc.disconnect(); src.disconnect(); } catch { } stream.getTracks().forEach(t => t.stop()); audioMode('playback');
           if (!spoke) { fire('s', { state: 'idle' }); return; }
           fire('p', { text: '…' });
           try {

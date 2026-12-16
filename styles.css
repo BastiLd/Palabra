@@ -768,3 +768,11 @@ body.focus .toast{bottom:auto}
 #pStop{display:block;margin:4px auto 0}
 .mix-next{margin:8px 0 18px;text-align:center}
 .chips.mix-sel{flex-wrap:wrap;overflow:visible}
+
+/* Flow: Weiter-Knopf füllt sich und geht von selbst weiter */
+.feedback.auto #nextBtn{position:relative;overflow:hidden}
+.feedback.auto #nextBtn::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:100%;background:currentColor;opacity:.4;transform-origin:left;animation:autoGo .95s linear forwards}
+@keyframes autoGo{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.day-box{max-width:420px;margin:18px auto 4px;text-align:center}.day-box p{margin:0 0 8px;font-size:15px}
+.day-box .meter{display:block;height:8px;border-radius:5px;background:var(--depth);overflow:hidden}.day-box .meter i{display:block;height:100%;background:var(--acc);border-radius:5px}
+.plan-top small+small{margin-top:1px}

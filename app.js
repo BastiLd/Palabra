@@ -2,7 +2,7 @@
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
 import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
 import { initCaps, has, onCaps, myFirstName, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL } from './caps.js';
-import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, MODES } from './lesson.js';
+import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
 import { vUpload, parseLines } from './upload.js';
@@ -111,9 +111,9 @@ function roundSheet() {
   const { nx, due, seen } = roundInfo(), c = course();
   const row = (kind, t, s, icon, off) => `<button class="round" data-round="${kind}" ${off ? 'disabled' : ''}>${ic(icon)}<span><b>${t}</b><small>${s}</small></span>${ic('back', 'chev')}</button>`;
   const pl = planOf(c.id);
-  const planBox = pl ? `<div class="plan-box"><div class="plan-top"><span><b>5-Tage-Plan · Tag ${Math.min(pl.day, pl.days)} von ${pl.days}</b><small>${pl.todo.length ? `Heute noch ${pl.todo.length} von ${pl.ids.length} neuen ${c.kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft. Jetzt wiederholen.'} · gesamt ${pl.learned} von ${pl.total}</small></span></div>
+  const planBox = pl ? `<div class="plan-box"><div class="plan-top"><span><b>5-Tage-Plan · Tag ${Math.min(pl.day, pl.days)} von ${pl.days}</b><small>${pl.todo.length ? `Heute noch ${pl.todo.length} von ${pl.ids.length} neuen ${c.kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft. Jetzt festigen.'} · gesamt ${pl.learned} von ${pl.total}</small><small>${Math.round(timeToday() / 60)} von ${PLAN_MIN} Minuten heute gelernt</small></span></div>
       <div class="chips" id="pMode">${Object.entries(MODES).map(([k, t]) => `<button class="chip ${pl.mode === k ? 'on' : ''}" data-v="${k}">${t}</button>`).join('')}</div>
-      <p class="muted small" id="pModeTxt">${MODE_TXT[pl.mode]}</p>${row('plan', 'Plan-Runde', pl.todo.length ? `Die nächsten ${Math.min(pl.todo.length, { kurz: 8, mittel: 6, lang: 4 }[pl.mode] || 6)} neuen ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}` : 'Bekanntes wiederholen', 'flame', false)}
+      <p class="muted small" id="pModeTxt">${modeTxt(pl.mode, pl.todo.length)}</p>${row('plan', 'Plan-Runde', pl.todo.length ? `Neue ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'} lernen, Schreiben erst am Schluss` : 'Gelerntes festigen', 'flame', false)}
       <button class="link small" id="pStop">Plan beenden</button></div>`
     : `<div class="plan-box off">${row('planNew', 'In 5 Tagen alles lernen', `Alle ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}, jeden Tag eine feste Portion`, 'flame', !cardsOf(c.id).length)}</div>`;
   const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>Wie lange magst du lernen?</h2>${planBox}
@@ -125,19 +125,22 @@ function roundSheet() {
     ${row('all', 'Ganzen Stoff abfragen', `Alle Einheiten gemischt, ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}`, 'book', !cardsOf(c.id).length)}
     </div>${c.kind === 'lang' ? `<div class="fld dir-set"><span>Abfragen</span><div class="chips" id="rDir"><button class="chip ${S.prefs.dir !== 'fl' ? 'on' : ''}" data-v="de">Deutsch → ${esc(c.name)}</button><button class="chip ${S.prefs.dir === 'fl' ? 'on' : ''}" data-v="fl">${esc(c.name)} → Deutsch</button></div></div>` : ''}<p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
   b.addEventListener('click', e => {
-    const md = e.target.closest('#pMode .chip'); if (md) { planMode(c.id, md.dataset.v); $$('#pMode .chip', b).forEach(x => x.classList.toggle('on', x === md)); $('#pModeTxt', b).textContent = MODE_TXT[md.dataset.v]; return; }
+    const md = e.target.closest('#pMode .chip'); if (md) { planMode(c.id, md.dataset.v); $$('#pMode .chip', b).forEach(x => x.classList.toggle('on', x === md)); $('#pModeTxt', b).textContent = modeTxt(md.dataset.v, pl.todo.length); return; }
     if (e.target.closest('#pStop')) { planStop(c.id); closeSheet(); toast('Plan beendet.'); render(); return; }
   });
   b.addEventListener('click', e => { const d = e.target.closest('#rDir .chip'); if (d) { S.prefs.dir = d.dataset.v; touch('prefs'); $$('#rDir .chip', b).forEach(x => x.classList.toggle('on', x === d)); return; } });
   b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); if (r.dataset.round === 'all') setTimeout(allSheet, 260); else if (r.dataset.round === 'planNew') setTimeout(planSheet, 260); else startSession({ kind: r.dataset.round }); });
 }
 // 5-Tage-Plan starten: Modus wählen
-const MODE_TXT = { kurz: 'Kurz: jedes Wort einmal schreiben, viele Wörter pro Runde.', mittel: 'Mittel: jedes Wort zweimal schreiben und einmal hören.', lang: 'Lang: jedes Wort fünfmal schreiben, hören und sprechen.' };
+const modeTxt = (m, left) => MODE_TXT[m] + (left ? ` Für den Rest von heute etwa ${Math.max(1, Math.round(left * MODE_PACE[m]))} Minuten.` : '');
+const MODE_TXT = { kurz: 'Kurz: Zuordnen, Hören und Sätze bauen, am Ende nur einmal schreiben.', mittel: 'Mittel: dazu umgekehrt zuordnen und sprechen, am Ende zweimal schreiben.', lang: 'Lang: alles in beide Richtungen, mehr Sprechen, am Ende dreimal schreiben.' };
 function planSheet() {
   const c = course(), n = cardsOf(c.id).filter(x => isNew(x)).length, noun = c.kind === 'qa' ? 'Aufgaben' : 'Wörter';
-  const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>In 5 Tagen alles lernen</h2><p class="muted">Noch ${n} neue ${noun}. Jeden Tag kommt etwa ein Fünftel dran, also rund ${Math.ceil(n / 5)}. Alle drei Modi schaffen das in 5 Tagen, sie üben nur unterschiedlich gründlich. Du kannst den Modus jeden Tag wechseln.</p>
-    <div class="rounds">${Object.entries(MODES).map(([k, t]) => `<button class="round" data-m="${k}">${ic(k === 'kurz' ? 'bolt' : k === 'mittel' ? 'path' : 'flame')}<span><b>${t}</b><small>${MODE_TXT[k].split(': ')[1]}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>`);
-  b.addEventListener('click', e => { const r = e.target.closest('[data-m]'); if (!r) return; planStart(c.id, r.dataset.m); closeSheet(); startSession({ kind: 'plan' }); });
+  const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>In 5 Tagen alles lernen</h2><p class="muted">Noch ${n} neue ${noun}. Jeden Tag kommt eine feste Portion dran, gedacht sind etwa ${PLAN_MIN} Minuten am Tag. In jeder Runde übst du zuerst mit Zuordnen, Hören und Sätze bauen, geschrieben wird erst ganz am Schluss. Den Modus kannst du für jede Runde wechseln.</p>
+    <div class="fld"><span>Wie viele Tage?</span><div class="chips" id="pDays"><button class="chip on" data-v="5">5 Tage, ${Math.ceil(n / 5)} pro Tag</button><button class="chip" data-v="6">6 Tage, ${Math.ceil(n / 6)} pro Tag</button></div></div>
+    <div class="rounds">${Object.entries(MODES).map(([k, t]) => `<button class="round" data-m="${k}">${ic(k === 'kurz' ? 'bolt' : k === 'mittel' ? 'path' : 'flame')}<span><b>${t} · etwa ${k === 'kurz' ? 4 : k === 'mittel' ? 7 : 10} Minuten pro Runde</b><small>${MODE_TXT[k].split(': ')[1]}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>`);
+  let days = 5;
+  b.addEventListener('click', e => { const dchip = e.target.closest('#pDays .chip'); if (dchip) { days = +dchip.dataset.v; $$('#pDays .chip', b).forEach(x => x.classList.toggle('on', x === dchip)); return; } const r = e.target.closest('[data-m]'); if (!r) return; planStart(c.id, r.dataset.m, days); closeSheet(); startSession({ kind: 'plan' }); });
 }
 // Ganzen Stoff eines Fachs gemischt abfragen, auf Wunsch nur ein Teil davon
 function allSheet() {
@@ -182,7 +185,7 @@ function vHome(v) {
   const gl = c.kind === 'lang' ? GAMES : GAMES.filter(g => g.id !== 'hoeren'), game = gl[dayNo() % gl.length];
   const todo = [];
   if (nx) todo.push({ id: 'lesson', icon: 'path', t: `${nx.deck.title}: ${nodeName(nx.node)}`, s: nx.node.k === 'lesson' ? `${nx.node.b - nx.node.a} neue ${deckKind(nx.deck) === 'qa' ? 'Aufgaben' : nx.deck.sent ? 'Sätze' : 'Wörter'}` : nx.node.k === 'review' ? 'Die letzten Lektionen gemischt' : 'Alles aus dieser Einheit', go: 'auto' });
-  const pln = planOf(cid); if (pln) todo.unshift({ id: 'plan', icon: 'flame', t: `5-Tage-Plan: Tag ${Math.min(pln.day, pln.days)} von ${pln.days}`, s: pln.todo.length ? `Heute noch ${pln.todo.length} neue, Modus ${MODES[pln.mode]}` : 'Heutige Portion geschafft', go: 'plan' });
+  const pln = planOf(cid); if (pln) todo.unshift({ id: 'plan', icon: 'flame', t: `5-Tage-Plan: Tag ${Math.min(pln.day, pln.days)} von ${pln.days}`, s: (pln.todo.length ? `Heute noch ${pln.todo.length} neue` : 'Heutige Portion geschafft') + ` · ${Math.round(timeToday() / 60)} von ${PLAN_MIN} Minuten`, go: 'plan' });
   if (st.due) todo.push({ id: 'review', icon: 'repeat', t: 'Wiederholen', s: `${st.due} ${st.due === 1 ? 'Karte ist' : 'Karten sind'} heute fällig`, go: 'review' });
   todo.push({ id: 'game', icon: 'game', t: `Spiel: ${game.name}`, s: game.sub, href: '#' + game.id });
   if (c.kind === 'lang') todo.push({ id: 'call', icon: 'phone', t: 'Kurz telefonieren', s: 'Zwei Minuten sprechen üben', href: '#anruf' });
@@ -459,7 +462,8 @@ function vMe(v) {
     </div></section>
     <section class="block"><h3 class="sec">Lernen</h3><div class="card set">
       <div class="fld"><span>Abfragen</span>${(() => { const fl = COURSES.find(x => x.id === S.prefs.course && x.kind === 'lang') ? course().name : 'Spanisch'; return chips('mDir', [['de', 'Deutsch → ' + fl], ['fl', fl + ' → Deutsch']], S.prefs.dir || 'de'); })()}</div>
-      <div class="fld"><span>Sprechtempo beim Vorlesen</span>${chips('mRate', [[.8, 'Langsam'], [1, 'Normal'], [1.15, 'Schnell']], S.prefs.rate)}</div>
+      <div class="fld"><span>Sprechtempo beim Vorlesen</span>${chips('mRate', [[.75, 'Sehr langsam'], [.88, 'Langsam'], [1, 'Normal'], [1.15, 'Schnell']], S.prefs.rate)}</div>
+      <div class="fld"><span>Nach richtiger Antwort</span>${chips('mFlow', [[1, 'Von selbst weiter'], [0, 'Erst auf Weiter tippen']], S.prefs.flow === false ? 0 : 1)}</div>
       <div class="fld"><span>Akzente (á, ñ)</span>${chips('mStrict', [[0, 'Nachsichtig'], [1, 'Müssen stimmen']], S.prefs.strict ? 1 : 0)}</div>
       <div class="fld"><span>Töne</span>${chips('mSound', [[1, 'An'], [0, 'Aus']], S.prefs.sound ? 1 : 0)}</div>
       <div class="fld"><span>Übersetzung im Anruf</span>${chips('mCap', [[1, 'Anzeigen'], [0, 'Verstecken']], S.prefs.captions ? 1 : 0)}</div>
@@ -488,6 +492,7 @@ function vMe(v) {
   set('mTheme', x => { S.prefs.theme = x; applyStyle(); });
   set('mRate', x => { S.prefs.rate = +x; if (canSay()) say(course().lang === 'en' ? 'This is how fast I speak.' : 'Así de rápido hablo.', { lang: course().lang === 'en' ? 'en' : 'es', rate: +x }); });
   set('mStrict', x => { S.prefs.strict = x === '1'; });
+  set('mFlow', x => { S.prefs.flow = x === '1'; });
   set('mDir', x => { S.prefs.dir = x; toast(x === 'de' ? 'Du siehst jetzt Deutsch und antwortest in der Fremdsprache.' : 'Du siehst jetzt die Fremdsprache und antwortest auf Deutsch.'); });
   set('mSound', x => { S.prefs.sound = x === '1'; if (S.prefs.sound) sfx.ok(); });
   set('mCap', x => { S.prefs.captions = x === '1'; });
