@@ -393,15 +393,16 @@ export function vLesson(v, ctx) {
     ctx.updHeader(true); flush(); stopSay(); addTime(secs);
     const pl = plan.plan ? planOf() : null, mins = Math.round(timeToday() / 60);
     const nx = nextLesson(), goalHit = xpToday() >= S.prefs.goal && xpToday() - xp < S.prefs.goal;
-    const msg = plan.test ? (acc >= 80 ? 'Test bestanden. Diese Einheit sitzt.' : 'Geschafft. Was noch wackelt, kommt in den nächsten Tagen wieder.') : acc === 100 ? 'Ohne einen einzigen Fehler!' : 'Was noch wackelt, kommt beim Wiederholen wieder dran.';
+    const low = plan.test && acc < 50;   // ehrlich bleiben: unter der Hälfte ist ein Test nicht „geschafft“
+    const msg = plan.test ? (acc >= 80 ? 'Test bestanden. Diese Einheit sitzt.' : low ? 'Da wackelt noch viel. Die schwierigen Aufgaben kommen beim Wiederholen wieder, mach den Test danach noch einmal.' : 'Geschafft. Was noch wackelt, kommt in den nächsten Tagen wieder.') : acc === 100 ? 'Ohne einen einzigen Fehler!' : 'Was noch wackelt, kommt beim Wiederholen wieder dran.';
     $('.bar i', v).style.width = '100%';
-    v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${esc(plan.test ? 'Test' : 'Runde')} <span class="swash">geschafft!</span></h1><p class="lead">${esc(msg)}${goalHit ? ' Und dein Tagesziel ist erreicht.' : ''}</p>
+    v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${esc(plan.test ? 'Test' : 'Runde')} <span class="swash">${low ? 'beendet' : 'geschafft!'}</span></h1><p class="lead">${esc(msg)}${goalHit ? ' Und dein Tagesziel ist erreicht.' : ''}</p>
       <div class="stats"><div class="stat"><b class="dot-num">+${xp}</b><span class="k">XP</span></div><div class="stat"><b class="dot-num">${acc}%</b><span class="k">richtig</span></div><div class="stat"><b class="dot-num">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b><span class="k">Minuten</span></div></div>
       ${pl ? `<div class="day-box"><p><b>${pl.todo.length ? `Heute ${pl.doneToday} von ${pl.ids.length} neuen ${course().kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft!'}</b> · ${mins} von ${PLAN_MIN} Minuten</p><span class="meter"><i style="width:${Math.min(100, Math.round(pl.doneToday / Math.max(pl.ids.length, 1) * 100))}%"></i></span></div>` : ''}
       <div class="end-btns">${pl ? `<button class="btn big" id="morePlan">${pl.todo.length ? 'Nächste Runde' : 'Noch eine Runde festigen'}</button>` : ''}${nx && plan.node ? `<button class="btn big" id="more">Nächste Lektion</button>` : ''}<a class="btn big ${(nx && plan.node) || pl ? 'ghost' : ''}" href="#${plan.node ? 'pfad' : back}">${plan.node ? 'Zum Lernpfad' : pl ? 'Für jetzt genug' : 'Fertig'}</a></div></div>`;
     const mp = $('#morePlan', v); if (mp) mp.onclick = () => startSession({ kind: 'plan' });
     document.body.classList.remove('focus');
-    fx.mascot.mount($('[data-mascot]', v)); mood('good'); setTimeout(() => { fx.mascot.react('happy'); confetti(150); sfx.win(); }, 350);
+    fx.mascot.mount($('[data-mascot]', v)); mood('good'); setTimeout(() => { fx.mascot.react('happy'); if (!low) confetti(150); sfx.win(); }, 350);
     const m = $('#more', v); if (m) m.onclick = () => startSession({ kind: 'node', deck: nx.deck.id, i: nx.i });
   }
   checkBtn.onclick = () => { const r = cur.check(); if (r) finish(r); };

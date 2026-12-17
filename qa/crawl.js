@@ -7,6 +7,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEV = process.argv[2] || 'mobile', COURSES = (process.argv[3] || 'es,ph').split(','), ROUTES = (process.argv[4] || 'heute,pfad,vokabeln,spiele,ich,upload,verben,mischen,stoff,anruf').split(',');
 const SHOTS = __dirname + '/shots/crawl'; fs.mkdirSync(SHOTS, { recursive: true });
 const finds = [], log = (...a) => console.log(...a); const find = s => { if (!finds.includes(s)) { finds.push(s); log('  BEFUND', s); } };
+// Gewollte Ortswechsel ohne neue Adresse (stehen in BEFUNDE.md unter „Kein Fehler“): Unterseite beginnt oben, Fachwechsel im Pfad fährt zur aktuellen Lektion, Zurücksetzen beginnt von vorn
+const WANTED = [[/#upload$/, /^Beispielblatt/], [/#verben$/, /./], [/#pfad$/, /^(Spanisch|Englisch|Deutsch|Mathe|Physik|Musik|BW)\b/], [/Wirklich alles zurücksetzen/, /^Zurücksetzen/]];
+const seenOk = []; const jump = (where, label, s) => { if (WANTED.some(([w, l]) => w.test(where) && l.test(label))) { if (!seenOk.includes(s)) { seenOk.push(s); log('  gewollt', s); } } else find(s); };
 let acts = 0;
 
 (async () => {
@@ -40,8 +43,8 @@ let acts = 0;
     if (s1.bad) find(`${where}: nach „${it.label}“ steht „${s1.bad}“ im Text`);
     if (!s1.view && !s1.onb) find(`${where}: nach „${it.label}“ ist die Seite leer`);
     // Springen: gleiche Seite, kein Fenster auf oder zu, aber die Seite steht woanders
-    if (s1.hash === s0.hash && s1.sheet === s0.sheet && !s1.onb && s1.focus === s0.focus && Math.abs(s1.y - s0.y) > 40 && !(after != null && Math.abs(after - pre.top) < 12)) find(`${where}: Tipp auf „${it.label}“ lässt die Seite springen (${s0.y} -> ${s1.y}${after != null ? `, Knopf ${Math.round(pre.top)} -> ${Math.round(after)}` : ''})`);
-    if (scope === '#sheetBody' && s1.hash === s0.hash && !s1.sheet && Math.abs(s1.y - s0.y) > 40) find(`${where}: nach „${it.label}“ im Fenster steht die Seite dahinter woanders (${s0.y} -> ${s1.y})`);
+    if (s1.hash === s0.hash && s1.sheet === s0.sheet && !s1.onb && s1.focus === s0.focus && Math.abs(s1.y - s0.y) > 40 && !(after != null && Math.abs(after - pre.top) < 12)) jump(where, it.label, `${where}: Tipp auf „${it.label}“ lässt die Seite springen (${s0.y} -> ${s1.y}${after != null ? `, Knopf ${Math.round(pre.top)} -> ${Math.round(after)}` : ''})`);
+    if (scope === '#sheetBody' && s1.hash === s0.hash && !s1.sheet && Math.abs(s1.y - s0.y) > 40) jump(where, it.label, `${where}: nach „${it.label}“ im Fenster steht die Seite dahinter woanders (${s0.y} -> ${s1.y})`);
     return { s0, s1 };
   };
   const shot = async name => { const f = `${SHOTS}/${DEV}-${name.replace(/[^\wäöüß-]+/gi, '_').slice(0, 70)}.png`; if (!fs.existsSync(f)) await page.screenshot({ path: f }); };

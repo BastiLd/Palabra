@@ -22,6 +22,7 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 14 | Upload | Beim Lesen stand „Jetzt liest Claude“, obwohl Gemini liest. | „Jetzt liest die KI“. | `ai.js` |
 | 15 | Physik, Musik, BW, Deutsch, Mathe | In Wiederholungen, Tests und Plan-Runden mussten auch lange Antworten getippt werden („unsichtbare Linien zwischen + und − Pol“), im Plan jede Karte bis zu dreimal. | Getippt wird nur, was kurz ist (höchstens 4 Wörter), und erst am Schluss: im Plan 1, 2 oder 3 Antworten, im Test höchstens die Hälfte. Der Rest wird ausgewählt. | `play.js` (`kinds`, `plan`, Test-Knoten) |
 | 16 | BW | Antwort „gemischte Firma / Gemischte Firma“ stand doppelt in der Auswahl. | Einfach „gemischte Firma“ (Groß- und Kleinschreibung zählt beim Prüfen ohnehin nicht). | `data.js` |
+| 17 | Tests | Auch mit 30 % richtig stand am Ende „Test geschafft!“ mit Konfetti. | Unter der Hälfte heißt es „Test beendet“ mit dem ehrlichen Hinweis, den Test nach dem Wiederholen noch einmal zu machen. Ab 80 % „Test bestanden“. | Bildschirmfoto, `play.js` |
 
 ## Neu gebaut und getestet
 
@@ -33,6 +34,8 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 
 - Öffnet man den Lernpfad, fährt die Seite weich zur aktuellen Lektion. Das ist Absicht.
 - Thema im Verben-Trainer öffnen, Beispielblatt starten: neue Unterseite, beginnt oben. Absicht.
+- Fach im Lernpfad wechseln: die Seite fährt zur aktuellen Lektion des neuen Fachs. Absicht.
+- „Alles zurücksetzen“ im Profil: die App beginnt von vorn, also oben. Absicht. `crawl.js` führt diese vier Fälle als „gewollt“ und zählt sie nicht als Befund.
 - Der Verben-Trainer fragt Formen bewusst durch Tippen ab, mit „Erst lernen“ davor.
 
 ## Hier nicht prüfbar (bitte am echten Gerät ansehen)
