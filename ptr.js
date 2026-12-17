@@ -1,6 +1,6 @@
 // Runterziehen zum Neuladen (wie in nativen Apps). Nur ganz oben auf einer Seite,
 // nicht in Lektionen, Spielen, Fenstern oder beim Wischen von Karten.
-const BLOCK = '.sheet, .deck, .fcard, .pairs, .tiles, input, textarea, select, [data-noptr], .game, .feedback';
+const BLOCK = '.onb, .sheet, .deck, .fcard, .pairs, .tiles, input, textarea, select, [data-noptr], .game, .feedback';
 export function initPullToRefresh() {
   if (!('ontouchstart' in window)) return;
   const el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true');

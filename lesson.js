@@ -1,5 +1,6 @@
 // Übungen: Karten wischen, Paare, Auswahl, Wortkacheln, Diktat, Tippen, Nachsprechen, Fehler korrigieren.
-// Grundsatz: Kacheln und Auswahl nur zum Einstieg, danach wird getippt. Fehler kosten nichts, sie kommen nur früher wieder.
+// Grundsatz: erst zeigen, dann erkennen (Auswahl, Paare, Hören), dann bauen (Kacheln), und nur am Schluss wenige passende Wörter tippen.
+// Fehler kosten nichts, sie kommen nur früher wieder. Pro Runde steigt eine Karte höchstens eine Stufe.
 import { S, course, decks, deckById, deckKind, cardsOf, P, isNew, dayNo, iso, grade, acceptAlt, dropAlt, dueCards, nodes, doneOf, completeNode, nextLesson, addXp, markDone, hintOf, setHint, flush, xpToday } from './store.js';
 import { EPOCHEN } from './musik.js';
 import { confirmSheet, $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, toast, confetti, shake, bump, charBar, glowField, reduced } from './ui.js';
@@ -94,26 +95,46 @@ function noWrite(x, n) {
 }
 const speechOk = d => deckKind(d) === 'lang' && canSay();
 const item = (type, card, deck, extra = {}) => ({ type, card, deck, ...extra });
+// Wie viele Wörter hat eine Seite der Karte (erste Schreibweise)
+const nW = (c, side) => variants(c[side])[0].split(' ').length;
+// Zum Schreiben eignet sich, was kurz ist. Lange Sätze werden gebaut statt getippt.
+const ansSide = deck => deckKind(deck) === 'qa' ? 'b' : toFl() ? 'f' : 'b';
+const fitWrite = (c, deck) => { const raw = String(c[ansSide(deck)]), v = variants(raw)[0]; return v.length <= 26 && v.split(' ').length <= 4 && !/\.{2,}|…/.test(raw); };
+const pickWrite = (cs, deck, n) => weakFirst(shuffle(cs.filter(c => fitWrite(c, deck)))).slice(0, n);
+// Bauen in der Richtung, in der es etwas zu bauen gibt. Einzelne Wörter werden stattdessen ausgewählt.
+function buildOrChoose(c, deck, de, extra = {}) {
+  const dir = nW(c, de ? 'b' : 'f') >= 2 ? de : nW(c, de ? 'f' : 'b') >= 2 ? !de : null;
+  return dir === null ? item('choice', c, deck, { flip: !de, ...extra }) : item('tiles', c, deck, { de: dir, ...extra });
+}
+// Eine Lektion: kennenlernen, zuordnen, erkennen (beide Richtungen), hören oder bauen. Geschrieben wird erst am Schluss,
+// und nur ein Teil der Wörter: die kurzen, bei denen Schreiben wirklich etwas bringt. Der Rest kommt beim Wiederholen dran.
 function lessonItems(deck, cs, withRule, n) {
   const qa = deckKind(deck) === 'qa', out = [];
   if (withRule && deck.rule) out.push({ type: 'rule', deck });
   out.push({ type: 'cards', deck, cards: cs });
   if (qa && deck.mc) { cs.forEach(c => out.push(item('choice', c, deck))); shuffle(cs).slice(0, Math.min(cs.length, 4)).forEach(c => out.push(item('choice', c, deck))); return out; }
-  if (qa) { cs.forEach(c => out.push(item(deck.ask ? 'fix' : 'choice', c, deck))); shuffle(cs).forEach(c => out.push(item(deck.ask ? 'fix' : 'type', c, deck))); return deck.ask ? out.slice(0, 2 + cs.length) : out; }
-  const sh = shuffle(cs);
-  if (deck.sent) {
-    sh.slice(0, 3).forEach(c => out.push(item(c.f.split(' ').length >= 3 ? 'tiles' : 'choice', c, deck)));
-    if (speechOk(deck) && !muted('listen') && sh[3]) out.push(item('listen', sh[3], deck));
-    sh.slice(0, 3).forEach(c => out.push(item('type', c, deck)));
-    if (sh[4]) out.push(item('tiles', sh[4], deck));
+  if (qa && deck.ask) { cs.forEach(c => out.push(item('fix', c, deck))); shuffle(cs).forEach(c => out.push(item('fix', c, deck))); return out.slice(0, 2 + cs.length); }
+  if (qa) {
+    cs.forEach(c => out.push(item('choice', c, deck)));
+    const wr = pickWrite(cs, deck, Math.min(3, Math.ceil(cs.length / 2)));
+    shuffle(cs.filter(c => !wr.includes(c))).slice(0, 2).forEach(c => out.push(item('choice', c, deck)));
+    wr.forEach(c => out.push(item('type', c, deck)));
     return out;
   }
-  if (cs.length >= 3) out.push({ type: 'pairs', deck, cards: cs });
-  if (sh[0]) out.push(item('choice', sh[0], deck)); if (sh[1]) out.push(item('choiceR', sh[1], deck));
-  const typed = shuffle(cs);
-  typed.forEach((c, i) => out.push(item(i === 1 && speechOk(deck) && !muted('listen') ? 'listen' : 'type', c, deck)));
+  const sh = shuffle(cs), hearOk = speechOk(deck) && !muted('listen');
+  if (!deck.sent && cs.length >= 3) out.push({ type: 'pairs', deck, cards: cs });
+  sh.forEach((c, i) => out.push(item('choice', c, deck, { flip: i % 2 === 1 })));
+  if (deck.sent) {
+    const sh2 = shuffle(cs), nh = hearOk ? Math.min(2, sh2.length - 1) : 0;
+    sh2.slice(0, nh).forEach(c => out.push(item('hear', c, deck)));
+    sh2.slice(nh, nh + 3).forEach((c, i) => out.push(buildOrChoose(c, deck, i === 2)));
+    pickWrite(cs, deck, 1).forEach(c => out.push(item('type', c, deck)));
+    return spread(out);
+  }
+  shuffle(cs).forEach((c, i) => out.push(hearOk && i % 2 === 0 ? item('hear', c, deck) : buildOrChoose(c, deck, i % 4 === 1)));
   if (n % 3 === 0 && speechOk(deck) && !muted('speak') && sh[2]) out.push(item('speak', sh[2], deck));
-  return out;
+  const mid = spread(out);
+  return [...mid, ...pickWrite(cs, deck, 2).map(c => item('type', c, deck))];
 }
 /* ---------- 5-Tage-Plan: alle Karten eines Fachs in wenigen Tagen ---------- */
 // Jeden Tag kommt eine feste Portion neuer Karten dran (Rest geteilt durch die übrigen Tage).
@@ -162,9 +183,9 @@ function planItems(cs, mode, rev = [], known = false) {
   if (deckKind(d(cs[0])) !== 'qa') {
     // Erst kennenlernen, zuordnen, hören, Sätze bauen, sprechen. Geschrieben wird nur am Schluss: kurz 1-mal, mittel 2-mal, lang 3-mal pro Runde.
     const lang = d(cs[0]), canHear = cs.filter(c => speechOk(d(c))), hear = canHear.length && !muted('listen'), speak = canHear.length && !muted('speak');
-    const nW = (c, side) => variants(c[side])[0].split(' ').length, multi = c => nW(c, 'f') >= 2 || nW(c, 'b') >= 2, half = Math.ceil(cs.length / 2);
+    const half = Math.ceil(cs.length / 2);
     // Bubbles für alles, was aus mehreren Wörtern besteht (auch „la profesión“), in der Richtung, in der es etwas zu bauen gibt. Sonst Zuordnen.
-    const buildIt = (c, de) => { const ok = nW(c, de ? 'b' : 'f') >= 2 ? de : nW(c, de ? 'f' : 'b') >= 2 ? !de : null; ok === null ? add('choice', c, { flip: !de }) : add('tiles', c, { de: ok }); };
+    const buildIt = (c, de) => out.push(buildOrChoose(c, d(c), de, { plan: true }));
     if (!known) out.push({ type: 'cards', deck: lang, cards: cs });
     if (cs.length >= 3) out.push({ type: 'pairs', deck: lang, cards: cs.slice(0, 6) });
     if (!known) shuffle(cs).forEach(c => add('choice', c));
@@ -175,12 +196,18 @@ function planItems(cs, mode, rev = [], known = false) {
     if (mode === 'lang') { if (cs.length >= 3) out.push({ type: 'pairs', deck: lang, cards: shuffle(cs).slice(0, 6) }); shuffle(cs).forEach((c, i) => buildIt(c, i % 2 === 0)); }
     if (speak && mode !== 'kurz') shuffle(canHear).slice(0, mode === 'lang' ? 2 : 1).forEach(c => add('speak', c));
     const mid = spread(out), end = [];
-    weakFirst(shuffle(cs)).slice(0, { kurz: 1, mittel: 2, lang: 3 }[mode] || 2).forEach(c => end.push(item('type', c, d(c), { plan: true })));
+    { const nWr = { kurz: 1, mittel: 2, lang: 3 }[mode] || 2, fit = weakFirst(shuffle(cs.filter(c => fitWrite(c, d(c))))), rest = weakFirst(shuffle(cs.filter(c => !fit.includes(c)))); [...fit, ...rest].slice(0, nWr).forEach(c => end.push(item('type', c, d(c), { plan: true }))); }
     return [...mid, ...end];
   }
   const qa = deckKind(d(cs[0])) === 'qa', writes = { kurz: 1, mittel: 2, lang: 5 }[mode] || 2;
   if (!known) out.push({ type: 'cards', deck: d(cs[0]), cards: cs });
-  if (qa) { cs.forEach(c => add('choice', c)); for (let w = 0; w < Math.min(writes, 3); w++) shuffle(cs).forEach(c => add(d(c).mc ? 'choice' : 'type', c)); return spread(out); }
+  if (qa) {
+    // Fragen-Fächer im Plan: erkennen (kurz 1-mal, mittel 2-mal, lang 3-mal), geschrieben wird nur am Schluss und nur Kurzes: 1, 2 oder 3 Antworten
+    const ch = c => add(d(c).ask ? 'fix' : 'choice', c);
+    cs.forEach(ch); if (mode !== 'kurz') shuffle(cs).forEach(ch); if (mode === 'lang') shuffle(cs).forEach(ch);
+    const nWr = { kurz: 1, mittel: 2, lang: 3 }[mode] || 2, end = weakFirst(shuffle(cs.filter(c => !d(c).mc && !d(c).ask && fitWrite(c, d(c))))).slice(0, nWr).map(c => item('type', c, d(c), { plan: true }));
+    return [...spread(out), ...end];
+  }
   const sent = c => !!d(c).sent, words = cs.filter(c => !sent(c));
   if (words.length >= 3) out.push({ type: 'pairs', deck: d(words[0]), cards: words.slice(0, 6) });
   shuffle(cs).forEach((c, i) => add(sent(c) && c.f.split(' ').length >= 3 ? 'tiles' : i % 2 ? 'choiceR' : 'choice', c));
@@ -189,10 +216,33 @@ function planItems(cs, mode, rev = [], known = false) {
   return spread(out);
 }
 const weakFirst = cs => [...cs].sort((a, b) => P(a.id)[0] - P(b.id)[0] || P(b.id)[3] - P(a.id)[3]);
-function reviewItems(cs) {
-  return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(d.mc || P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && !muted('listen') && Math.random() < .25 ? 'listen' : 'type'), c, d); });
+function reviewItems(cs, maxWrite = Math.max(2, Math.ceil(cs.length / 3))) {
+  const out = [], late = [];
+  cs.forEach((c, i) => {
+    const d = deckById(c.deck), qa = deckKind(d) === 'qa', b = P(c.id)[0];
+    if (d.ask) { out.push(item('fix', c, d)); return; }
+    // Fragen-Fächer: geschrieben wird nur, was kurz ist und schon sitzt, und auch das erst am Schluss. Lange Antworten werden ausgewählt.
+    if (qa) { if (!d.mc && b >= 2 && fitWrite(c, d) && late.length < maxWrite) late.push(item('type', c, d)); else out.push(item('choice', c, d)); return; }
+    const hearOk = speechOk(d) && !muted('listen');
+    if (b < 1) out.push(item('choice', c, d, { flip: i % 2 === 1 }));
+    else if (b >= 2 && fitWrite(c, d) && late.length < maxWrite) late.push(item(hearOk && b >= 3 && Math.random() < .25 ? 'listen' : 'type', c, d));
+    else out.push(hearOk && i % 3 === 0 ? item('hear', c, d) : buildOrChoose(c, d, i % 2 === 1));
+  });
+  return [...out, ...late];
 }
 const withDeck = (d, cs) => cs.map(c => ({ ...c, deck: d.id }));
+// Test einer Vokabel-Einheit: alles kommt dran, aber gemischt. Geschrieben werden die passenden Wörter am Schluss (höchstens 8).
+function testItems(cs, d) {
+  const wr = pickWrite(cs, d, Math.min(8, Math.ceil(cs.length * .4))), hearOk = speechOk(d) && !muted('listen'), out = [];
+  cs.filter(c => !wr.includes(c)).forEach((c, i) => out.push(hearOk && i % 3 === 2 ? item('hear', c, d) : buildOrChoose(c, d, i % 2 === 1)));
+  return [...out, ...shuffle(wr).map(c => item('type', c, d))];
+}
+// Test einer Fragen-Einheit: alles kommt dran. Getippt werden nur die kurzen Antworten (höchstens die Hälfte, höchstens 8), am Schluss.
+function qaTestItems(cs, d) {
+  if (d.ask) return cs.map(c => item('fix', c, d)); if (d.mc) return cs.map(c => item('choice', c, d));
+  const wr = pickWrite(cs, d, Math.min(8, Math.ceil(cs.length / 2)));
+  return [...cs.filter(c => !wr.includes(c)).map(c => item('choice', c, d)), ...shuffle(wr).map(c => item('type', c, d))];
+}
 // Erst beibringen, dann abfragen: Eine Karte, die noch nie richtig beantwortet und in dieser Runde noch nicht gezeigt wurde,
 // wird nicht gleich zum Schreiben (oder Hören/Sprechen) abgefragt. Sie kommt zuerst als Lernkarte und dann als Auswahl.
 const ASKS = new Set(['type', 'fix', 'listen', 'speak']);
@@ -217,7 +267,7 @@ function build(sess) {
     if (nd.k === 'lesson') return { title: `${d.title} · Lektion ${nd.n}`, items: lessonItems(d, withDeck(d, d.cards.slice(nd.a, nd.b)), nd.n === 1, nd.n), bonus: 10, node: [d, sess.i] };
     if (nd.k === 'review') return { title: `${d.title} · Wiederholung`, items: reviewItems(weakFirst(withDeck(d, d.cards.slice(0, nd.b))).slice(0, 10)), bonus: 8, node: [d, sess.i] };
     const pool = weakFirst(withDeck(d, d.cards)).slice(0, 20);
-    return { title: `${d.title} · Test`, items: shuffle(pool).map(c => item(d.ask ? 'fix' : d.mc ? 'choice' : 'type', c, d)), bonus: 20, node: [d, sess.i], test: true };
+    return { title: `${d.title} · Test`, items: deckKind(d) === 'qa' ? qaTestItems(shuffle(pool), d) : testItems(shuffle(pool), d), bonus: 20, node: [d, sess.i], test: true };
   }
   if (sess.kind === 'review') { const cs = dueCards(cid).slice(0, 15); return cs.length ? { title: 'Wiederholen', items: reviewItems(cs), bonus: 5, mark: 'review' } : null; }
   if (sess.kind === 'short') {
@@ -225,7 +275,7 @@ function build(sess) {
     if (cs.length < 3) { const nx = nextLesson(cid); if (!nx) return null; cs = withDeck(nx.deck, nx.deck.cards.slice(0, 5)); return { title: 'Kurze Runde', items: cs.map(c => item(deckKind(nx.deck) === 'qa' ? (nx.deck.ask ? 'fix' : 'choice') : 'choice', c, nx.deck)), bonus: 4, mark: 'short' }; }
     return { title: 'Kurze Runde', items: reviewItems(cs), bonus: 4, mark: 'short' };
   }
-  if (sess.kind === 'cards') { const all = cardsOf(null).filter(c => sess.ids.includes(c.id)).slice(0, 30); return all.length ? { title: sess.title || 'Gezielt üben', items: reviewItems(all).map(it => sess.write && it.type === 'choice' ? { ...it, type: 'type' } : it), bonus: 5 } : null; }
+  if (sess.kind === 'cards') { const all = cardsOf(null).filter(c => sess.ids.includes(c.id)).slice(0, 30); return all.length ? { title: sess.title || 'Gezielt üben', items: sess.write ? all.map(c => { const d = deckById(c.deck); return item(d.ask ? 'fix' : d.mc ? 'choice' : 'type', c, d); }) : reviewItems(all), bonus: 5 } : null; }
   if (sess.kind === 'plan') {
     const pl = planOf(cid); if (!pl) return null;
     const per = { kurz: 5, mittel: 6, lang: 6 }[pl.mode] || 6, ids = pl.todo.slice(0, per), all = planPick(cid, pl), foc = new Set(pl.focus || []);
@@ -269,13 +319,17 @@ export function vLesson(v, ctx) {
   document.body.classList.add('focus');
   const back = ['heute', 'pfad', 'vokabeln', 'upload', 'ich'].includes(ctx && ctx.from) ? ctx.from : 'pfad';
   const items = plan.items, lang = course().lang; let i = 0, right = 0, tried = 0, total = items.length; const t0 = Date.now(); let cur = null, hintN = 0, phase = 'answer', xp = 0;
-  const practiced = new Set();
+  const practiced = new Set(), raised = new Set(), failed = new Set();
   v.innerHTML = `<div class="lesson">
     <div class="l-top"><a class="icon-btn" href="#${back}" aria-label="Runde beenden">${ic('x')}</a><div class="bar" role="progressbar" aria-label="Fortschritt"><i></i></div><span class="l-xp">${ic('bolt')}<b id="lx">0</b></span></div>
     <div class="l-body" id="lb"></div>
     <div class="l-foot"><button class="btn ghost" id="hintBtn">${ic('bulb')}<span>Tipp</span></button><button class="btn" id="checkBtn" disabled>Prüfen</button></div>
   </div><div class="feedback" id="fb" aria-live="polite"><div class="in"></div></div>`;
   const lb = $('#lb', v), checkBtn = $('#checkBtn', v), hintBtn = $('#hintBtn', v), fb = $('#fb', v);
+  // Jede Übung hängt ihre Handler an lb. Sie gehören zu einem Signal, das bei der nächsten Übung abgebrochen wird.
+  // Sonst stapeln sie sich über die Runde: Wörter würden doppelt vorgelesen und alte Übungen reagierten auf neue Tipps.
+  let exAbort = new AbortController(); const lbOn = lb.addEventListener.bind(lb);
+  lb.addEventListener = (type, fn, opts) => lbOn(type, fn, { ...(typeof opts === 'object' && opts ? opts : { capture: !!opts }), signal: exAbort.signal });
   // Mitten in der Runde kurz nachfragen, damit ein versehentlicher Tipp auf das Kreuz nichts kostet
   $('.l-top .icon-btn', v).addEventListener('click', async e => { if (!tried && !i) return; e.preventDefault(); if (await confirmSheet('Runde beenden?', 'Was du bis hierher geübt hast, bleibt gespeichert.', 'Beenden')) location.hash = back; });
   // Neue Wörter: gelten erst als eingeführt, wenn die Karte umgedreht oder einmal beantwortet wurde
@@ -286,8 +340,8 @@ export function vLesson(v, ctx) {
     $('.bar i', v).style.width = (i / total * 100) + '%';
     if (['listen', 'speak'].includes(items[i].type) && muted(items[i].type)) items[i] = { ...items[i], type: 'type' };
     // Ein Wort, das du noch nie gesehen hast, wird nicht gleich getippt: erst als Auswahl mit „Neues Wort“
-    { const x = items[i]; x.fresh = isFresh(x); if (x.fresh && ['type', 'listen', 'tiles'].includes(x.type)) items[i] = { ...x, type: 'choice' }; }
-    const it = items[i]; lb.innerHTML = ''; lb.classList.remove('rise'); void lb.offsetWidth; lb.classList.add('rise');
+    { const x = items[i]; x.fresh = isFresh(x); if (x.fresh && ['type', 'listen', 'tiles', 'hear'].includes(x.type)) items[i] = { ...x, type: 'choice' }; }
+    const it = items[i]; exAbort.abort(); exAbort = new AbortController(); lb.innerHTML = ''; lb.classList.remove('rise'); void lb.offsetWidth; lb.classList.add('rise');
     cur = EX[it.type](lb, api, it);
     const cs = $('.coach .stage', lb); if (cs) fx.mascot.mount(cs); else fx.mascot.unmount();
     checkBtn.disabled = true; checkBtn.style.display = cur.noCheck ? 'none' : ''; checkBtn.textContent = cur.checkLabel || 'Prüfen';
@@ -295,7 +349,7 @@ export function vLesson(v, ctx) {
     const h = document.createElement('div'); h.className = 'hints'; lb.appendChild(h);
     lb.scrollTop = 0; scrollTo(0, 0);
   }
-  lb.addEventListener('click', e => {
+  lbOn('click', e => {
     const b = e.target.closest('[data-cant]'); if (!b || phase !== 'answer') return;
     const k = b.dataset.cant; muteFor(k); stopSay();
     // Alle Hör- bzw. Sprech-Aufgaben dieser Runde ersetzen: in Plan-Runden durch Zuordnen, sonst durch Schreiben
@@ -308,7 +362,7 @@ export function vLesson(v, ctx) {
     if (phase !== 'answer') return; phase = 'fb'; const it = items[i]; stopSay();
     if (!res.skip) tried++;
     fx.mascot.react(res.ok ? 'happy' : 'sad'); mood(res.ok ? 'good' : 'bad');
-    if (it.card) { introduced.add(it.card.id); practiced.add(it.card.id); if (res.grade !== false && (!res.ok || cur.strong || it.plan)) grade(it.card, res.ok); }
+    if (it.card) { const id = it.card.id; introduced.add(id); practiced.add(id); if (res.grade !== false) { if (!res.ok) { grade(it.card, false); failed.add(id); } else if (!res.skip && !raised.has(id) && !failed.has(id)) { grade(it.card, true); raised.add(id); } } }
     if (res.ok) { if (!res.skip) { right++; xp += 2; addXp(2); $('#lx', v).textContent = xp; ctx.updHeader(true); } sfx.ok(); buzz(15); if (!res.skip && Math.random() < .4) confetti(40, innerWidth / 2, innerHeight * .7); }
     else { sfx.bad(); buzz([30, 40, 30]); shake($('.l-body', v)); if (it.card && !it.again) { items.push({ ...it, again: true }); total = items.length; } }
     if (res.quiet) { next(); return; }
@@ -329,7 +383,7 @@ export function vLesson(v, ctx) {
     clearTimeout(autoT); const at = i;
     if (res.ok && !res.note && S.prefs.flow !== false) { fb.classList.add('auto'); autoT = setTimeout(() => { if (phase === 'fb' && i === at) next(); }, trans ? 1500 : 950); }
     const mb = $('#mineBtn', fb);
-    if (mb) mb.onclick = () => { acceptAlt(it.card, res.given); grade(it.card, true); right++; xp += 2; addXp(2); $('#lx', v).textContent = xp; ctx.updHeader(true); if (items[items.length - 1].again && items[items.length - 1].card === it.card) { items.pop(); total = items.length; } const c = it.card, g = res.given; toast('Gespeichert. Diese Antwort zählt ab jetzt als richtig.', 6000, ['Rückgängig', () => { dropAlt(c, g); toast('Zurückgenommen. Die Antwort zählt nicht mehr als richtig.'); }]); next(); };
+    if (mb) mb.onclick = () => { acceptAlt(it.card, res.given); grade(it.card, true); raised.add(it.card.id); failed.delete(it.card.id); right++; xp += 2; addXp(2); $('#lx', v).textContent = xp; ctx.updHeader(true); if (items[items.length - 1].again && items[items.length - 1].card === it.card) { items.pop(); total = items.length; } const c = it.card, g = res.given; toast('Gespeichert. Diese Antwort zählt ab jetzt als richtig.', 6000, ['Rückgängig', () => { dropAlt(c, g); toast('Zurückgenommen. Die Antwort zählt nicht mehr als richtig.'); }]); next(); };
   }
   let autoT = 0;
   function next() { clearTimeout(autoT); if (phase !== 'fb') return; fb.classList.remove('show'); mood('focus'); i++; if (i >= items.length) end(); else show(); }
@@ -339,15 +393,16 @@ export function vLesson(v, ctx) {
     ctx.updHeader(true); flush(); stopSay(); addTime(secs);
     const pl = plan.plan ? planOf() : null, mins = Math.round(timeToday() / 60);
     const nx = nextLesson(), goalHit = xpToday() >= S.prefs.goal && xpToday() - xp < S.prefs.goal;
-    const msg = plan.test ? (acc >= 80 ? 'Test bestanden. Diese Einheit sitzt.' : 'Geschafft. Was noch wackelt, kommt in den nächsten Tagen wieder.') : acc === 100 ? 'Ohne einen einzigen Fehler!' : 'Was noch wackelt, kommt beim Wiederholen wieder dran.';
+    const low = plan.test && acc < 50;   // ehrlich bleiben: unter der Hälfte ist ein Test nicht „geschafft“
+    const msg = plan.test ? (acc >= 80 ? 'Test bestanden. Diese Einheit sitzt.' : low ? 'Da wackelt noch viel. Die schwierigen Aufgaben kommen beim Wiederholen wieder, mach den Test danach noch einmal.' : 'Geschafft. Was noch wackelt, kommt in den nächsten Tagen wieder.') : acc === 100 ? 'Ohne einen einzigen Fehler!' : 'Was noch wackelt, kommt beim Wiederholen wieder dran.';
     $('.bar i', v).style.width = '100%';
-    v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${esc(plan.test ? 'Test' : 'Runde')} <span class="swash">geschafft!</span></h1><p class="lead">${esc(msg)}${goalHit ? ' Und dein Tagesziel ist erreicht.' : ''}</p>
+    v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${esc(plan.test ? 'Test' : 'Runde')} <span class="swash">${low ? 'beendet' : 'geschafft!'}</span></h1><p class="lead">${esc(msg)}${goalHit ? ' Und dein Tagesziel ist erreicht.' : ''}</p>
       <div class="stats"><div class="stat"><b class="dot-num">+${xp}</b><span class="k">XP</span></div><div class="stat"><b class="dot-num">${acc}%</b><span class="k">richtig</span></div><div class="stat"><b class="dot-num">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b><span class="k">Minuten</span></div></div>
       ${pl ? `<div class="day-box"><p><b>${pl.todo.length ? `Heute ${pl.doneToday} von ${pl.ids.length} neuen ${course().kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft!'}</b> · ${mins} von ${PLAN_MIN} Minuten</p><span class="meter"><i style="width:${Math.min(100, Math.round(pl.doneToday / Math.max(pl.ids.length, 1) * 100))}%"></i></span></div>` : ''}
       <div class="end-btns">${pl ? `<button class="btn big" id="morePlan">${pl.todo.length ? 'Nächste Runde' : 'Noch eine Runde festigen'}</button>` : ''}${nx && plan.node ? `<button class="btn big" id="more">Nächste Lektion</button>` : ''}<a class="btn big ${(nx && plan.node) || pl ? 'ghost' : ''}" href="#${plan.node ? 'pfad' : back}">${plan.node ? 'Zum Lernpfad' : pl ? 'Für jetzt genug' : 'Fertig'}</a></div></div>`;
     const mp = $('#morePlan', v); if (mp) mp.onclick = () => startSession({ kind: 'plan' });
     document.body.classList.remove('focus');
-    fx.mascot.mount($('[data-mascot]', v)); mood('good'); setTimeout(() => { fx.mascot.react('happy'); confetti(150); sfx.win(); }, 350);
+    fx.mascot.mount($('[data-mascot]', v)); mood('good'); setTimeout(() => { fx.mascot.react('happy'); if (!low) confetti(150); sfx.win(); }, 350);
     const m = $('#more', v); if (m) m.onclick = () => startSession({ kind: 'node', deck: nx.deck.id, i: nx.i });
   }
   checkBtn.onclick = () => { const r = cur.check(); if (r) finish(r); };
@@ -377,6 +432,9 @@ export function vLesson(v, ctx) {
   show();
 }
 
+// Manche Einheiten fragen mit ihrem Titel („Leiter, Halbleiter oder Isolator?“) und zeigen auf der Karte nur den Begriff („Kupfer“).
+// Dann gehört der Titel als Frage über die Aufgabe, sonst fehlt in gemischten Runden der Zusammenhang.
+export const ctxQ = (c, deck) => deck && deckKind(deck) === 'qa' && !deck.ask && /\?\s*$/.test(deck.title) && !/[?:=…]\s*$/.test(c.f) && !/___|\?/.test(c.f) ? deck.title : '';
 /* ---------- Tipps ---------- */
 const initials = s => solution(s).split(' ').map(w => { const m = w.match(/[\p{L}\p{N}]/u); return m ? w.slice(0, w.indexOf(m[0]) + 1) + '…' : w; }).join(' ');
 const iniHint = s => { const ini = initials(s); return (/\s/.test(ini.trim()) ? 'Anfangsbuchstaben: ' : 'Anfangsbuchstabe: ') + ini; };
@@ -449,7 +507,7 @@ const EX = {
     function draw() {
       if (!rest.length) { api.done({ ok: true, skip: true, quiet: true }); return; }
       const deF = !qa && toFl();
-      const flSide = c => `<span class="label">${qa ? 'Aufgabe' : esc(LANGNAME[lang] || '')}</span><b class="${c.f.length > 26 ? 'long' : ''}">${esc(c.f)}</b>${qa ? '' : sayBtn(speakable(c.f), lang)}`;
+      const flSide = c => `<span class="label">${qa ? esc(ctxQ(c, (c.deck && deckById(c.deck)) || it.deck) || 'Aufgabe') : esc(LANGNAME[lang] || '')}</span><b class="${c.f.length > 26 ? 'long' : ''}">${esc(c.f)}</b>${qa ? '' : sayBtn(speakable(c.f), lang)}`;
       const deSide = c => `<span class="label">${qa ? 'Lösung' : 'Deutsch'}</span><b class="${c.b.length > 26 ? 'long' : ''}">${esc(c.b)}</b>${qa && c.ex ? `<small>${esc(c.ex)}</small>` : ''}`;
       const extra = c => `${!qa && hintOf(c) ? `<small>Englisch: ${esc(hintOf(c))}</small>` : ''}${!qa && c.ex ? `<small class="exs">${esc(c.ex)}</small>` : ''}`;
       deck.innerHTML = rest.slice(0, 3).map((c, i) => `<div class="fcard" style="--i:${i}"><div class="fc-in"><div class="fc-face front">${deF ? deSide(c) : flSide(c)}<span class="flip-hint">Antippen zum Umdrehen</span></div><div class="fc-face back">${deF ? flSide(c) : deSide(c)}${extra(c)}</div></div><span class="stamp yes">Kann ich</span><span class="stamp no">Nochmal</span></div>`).reverse().join('');
@@ -463,18 +521,19 @@ const EX = {
     }
     function bind(el) {
       // Ziehen darf überall auf der Karte beginnen, auch auf dem Lautsprecher. Erst ab einer echten Bewegung wird gezogen.
-      let sx = 0, dx = 0, drag = false, moved = false, onSay = false, pid = 0;
-      el.onpointerdown = e => { drag = true; moved = false; onSay = !!e.target.closest('.say'); sx = e.clientX; dx = 0; pid = e.pointerId; };
+      let sx = 0, sy = 0, dx = 0, drag = false, moved = false, onSay = false, pid = 0;
+      el.onpointerdown = e => { drag = true; moved = false; onSay = !!e.target.closest('.say'); sx = e.clientX; sy = e.clientY; dx = 0; pid = e.pointerId; };
       el.onpointermove = e => {
         if (!drag) return; dx = e.clientX - sx;
         if (!moved) { if (Math.abs(dx) < 7) return; moved = true; el.style.transition = 'none'; try { el.setPointerCapture(pid); } catch { } }
         el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; el.style.setProperty('--yes', Math.max(0, Math.min(1, dx / 110))); el.style.setProperty('--no', Math.max(0, Math.min(1, -dx / 110)));
       };
-      el.onpointerup = el.onpointercancel = () => {
-        if (!drag) return; drag = false; el.style.transition = '';
-        if (moved && dx > 100) return fly(el, 'yes'); if (moved && dx < -100) return fly(el, 'no');
+      // Nur ein echtes Antippen dreht um. Bricht der Browser die Geste ab (senkrechtes Scrollen über die Karte), passiert nichts.
+      el.onpointerup = el.onpointercancel = e => {
+        if (!drag) return; drag = false; el.style.transition = ''; const tap = e.type === 'pointerup' && !moved && Math.abs(e.clientY - sy) < 12;
+        if (e.type === 'pointerup' && moved && dx > 100) return fly(el, 'yes'); if (e.type === 'pointerup' && moved && dx < -100) return fly(el, 'no');
         el.style.transform = ''; el.style.setProperty('--yes', 0); el.style.setProperty('--no', 0);
-        if (!moved && !onSay) { el.classList.toggle('flipped'); sfx.flip(); }
+        if (tap && !onSay) { el.classList.toggle('flipped'); sfx.flip(); }
       };
     }
     box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && deck.lastElementChild) fly(deck.lastElementChild, b.dataset.a); });
@@ -487,7 +546,7 @@ const EX = {
     const ask = rev ? 'b' : 'f', ans = rev ? 'f' : 'b';
     const fresh = !qa && it.fresh, own = qa && String(c.en || '').includes('|') ? c.en.split('|').map(t => ({ f: t.trim(), b: t.trim() })) : null, opts = shuffle([c, ...(own || others(c, it.deck, ans, 3, fresh))]), a = opts.indexOf(c);
     const peek = fresh ? `<button class="peek" id="peek" aria-expanded="false"><span class="peek-q">Antippen für die Übersetzung</span><span class="peek-a" hidden>${esc(c[ans])}</span></button>` : '';
-    box.innerHTML = `<p class="ex-title">${qa ? 'Was ist richtig?' : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`${fresh ? '<span class="new-badge">Neues Wort</span>' : ''}<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>${peek}`)}
+    box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Was ist richtig?') : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`${fresh ? '<span class="new-badge">Neues Wort</span>' : ''}<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>${peek}`)}
       <div class="opts ${opts.every(o => o[ans].length < 26) ? 'two' : ''}">${opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o[ans])}</span></button>`).join('')}</div>`;
     const pk = $('#peek', box); if (pk) pk.onclick = () => { const open = pk.getAttribute('aria-expanded') !== 'true'; pk.setAttribute('aria-expanded', String(open)); $('.peek-a', pk).hidden = !open; $('.peek-q', pk).hidden = open; sfx.flip(); if (open && rev) say(speakable(c.f), { lang, rate: S.prefs.rate }); };
     box.addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o || o.classList.contains('gone')) return; $$('.opt', box).forEach(x => x.classList.remove('sel')); o.classList.add('sel'); sel = +o.dataset.i; api.ready(true); });
@@ -549,7 +608,7 @@ const EX = {
   },
   type(box, api, it) {
     const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card, de = !qa && !toFl(), q = qa || de ? c.f : c.b;
-    box.innerHTML = `<p class="ex-title">${qa ? 'Schreib die Antwort' : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
+    box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Schreib die Antwort') : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
     const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : it.deck.course === 'ph' ? 'ph' : 'de') : lang, 'Deine Antwort', false);
     if (it.deck.course === 'ma') inp.inputMode = 'text';
     box.insertAdjacentHTML('beforeend', cantBtn('write'));

@@ -48,28 +48,28 @@ export const PACK = [
  },
  {
   "id": "nt-personen",
-  "group": "Deine Notizen",
+  "group": "Sätze und Fehler",
   "title": "Personen beschreiben",
-  "sub": "Deine Sätze aus GoodNotes",
-  "tag": "GoodNotes · 9. Dez.",
+  "sub": "Sätze aus dem Heft",
+  "tag": "Heft · 9. Dez.",
   "sent": true,
   "course": "es",
   "cards": [ [  "Él tiene el pelo corto.",  "Er hat kurzes Haar." ], [  "Él es joven.",  "Er ist jung." ], [  "Él es pelirrojo y moreno.",  "Er ist rothaarig und dunkelhaarig." ], [  "Su madre es de Egipto.",  "Seine Mutter kommt aus Ägypten." ], [  "Él es delgado.",  "Er ist schlank." ], [  "El pelo es rizado.",  "Das Haar ist lockig." ], [  "Sus ojos son marrones.",  "Seine Augen sind braun." ], [  "Él lleva una camisa.",  "Er trägt ein Hemd." ], [  "Él es estudioso / inteligente / hablador.",  "Er ist fleißig / intelligent / gesprächig." ], [  "Él no es tímido.",  "Er ist nicht schüchtern. (\"no\" steht immer vor dem Verb)" ], [  "Ella es bajita.",  "Sie ist klein." ], [  "rubio/-a",  "blond" ], [  "Lleva gafas.",  "Sie trägt eine Brille." ], [  "Es cariñosa.",  "Sie ist liebevoll." ], [  "Sus ojos son verdes.",  "Ihre Augen sind grün." ] ]
  },
  {
   "id": "nt-chat",
-  "group": "Deine Notizen",
+  "group": "Sätze und Fehler",
   "title": "Sätze und Wendungen",
   "sub": "Wohnort, Herkunft, Sprachen",
-  "tag": "Aus dem Chat",
+  "tag": "Wendungen",
   "sent": true,
   "course": "es",
   "cards": [ [  "Él lleva auriculares. (Spanien auch: cascos)",  "Er hat Kopfhörer dabei." ], [  "Él es simpático. / Él es amable.",  "Er ist nett. / Er ist freundlich." ], [  "Él tiene una expresión neutra.",  "Er hat einen neutralen Gesichtsausdruck." ], [  "Él estudia chino.",  "Er lernt Chinesisch." ], [  "Él estudia japonés.",  "Er lernt Japanisch." ], [  "Su lengua materna es el español.",  "Seine Muttersprache ist Spanisch." ], [  "Él es agradecido. / Él está agradecido.",  "Er ist dankbar. / Er ist (gerade) dankbar." ], [  "Su lugar de residencia es Villach.",  "Sein Wohnort ist Villach." ], [  "Ahora vivo en Villach.",  "Jetzt wohne ich in Villach." ], [  "¿Dónde vives? / ¿Dónde vive?",  "Wo wohnst du? / Wo wohnt er/sie?" ], [  "¿De dónde eres? / ¿De dónde es?",  "Woher kommst du? / Woher kommt er/sie?" ], [  "¿Qué idiomas necesitas? / ¿Qué idiomas necesita?",  "Welche Sprachen brauchst du? / braucht er/sie?" ] ]
  },
  {
   "id": "nt-fehler",
-  "group": "Deine Notizen",
-  "title": "Meine Korrekturen",
+  "group": "Sätze und Fehler",
+  "title": "Typische Fehler",
   "sub": "Fehler finden und richtig schreiben",
   "tag": "Korrekturen",
   "kind": "qa",
@@ -79,8 +79,5 @@ export const PACK = [
   "rule": "Sprachen schreibt man auf Spanisch klein (español, chino, japonés). \"Su\" = sein/ihr, \"tú\" mit Akzent = du. Adjektive passen sich an: simpático → simpática, agradecido → agradecida (amable bleibt gleich)."
  }
 ];
-// Termin und Lernziel aus deinen Notizen (dort steht: Naechsten Mittwoch Voc U.2). Beides laesst sich in der App aendern.
-export const SEED = {
-  hw: [{ id: 'hw-u2', course: 'es', title: 'Vokabeln Unidad 2 können', detail: 'Buch S. 216–218. In deinen Notizen steht: „Nächsten Mittwoch Voc U.2“', due: '2026-12-16', done: false }],
-  goals: [{ id: 'g-u2', course: 'es', title: 'Vokabeln Unidad 2', date: '2026-12-16', decks: ['u2-216', 'u2-217l', 'u2-217r', 'u2-218l', 'u2-218m'] }]
-};
+// Neue Nutzer starten ohne Hausübungen und ohne Termin. Beides legt jeder selbst an (oder es kommt aus einem hochgeladenen Blatt).
+export const SEED = { hw: [], goals: [] };

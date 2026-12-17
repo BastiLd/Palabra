@@ -1,0 +1,82 @@
+# Befundliste und Testplan
+
+Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status. Darunter steht, was bei jedem weiteren Durchlauf wieder geprüft wird und wie man ihn startet.
+
+## Gefunden und behoben
+
+| Nr. | Wo | Was war los | Behoben durch | Wird geprüft von |
+|---|---|---|---|---|
+| 1 | Lernpfad | Tipp auf einen Abschnitt warf die Seite um bis zu 2000 px weg („teleportiert“). Die alte Rechnung zählte die Scroll-Position doppelt. | Der angetippte Kopf bleibt genau unter dem Finger, auch wenn die Seite kürzer wird. | `scroll.js` |
+| 2 | Vokabeln | Einheit zuklappen konnte die Seite verschieben. | Gleiche Lösung wie im Lernpfad. | `scroll.js` |
+| 3 | Alle Seiten | Nach Speichern, Löschen, Ausblenden (Hausübung, Ziel, Einheit, Plan) sprang die Seite ganz nach oben. | Nur ein echter Seitenwechsel beginnt oben. Wird dieselbe Seite neu gezeichnet, bleibt man, wo man war. | `crawl.js` |
+| 4 | Untere Leiste | Tipp auf den Reiter, auf dem man schon ist, tat nichts. | Springt weich nach oben, wie in nativen Apps. | `gestures.js` |
+| 5 | Karteikarten | Senkrecht über die Karte wischen (scrollen) drehte die Karte um. | Nur ein echtes Antippen dreht um. Abgebrochene Gesten tun nichts. Gilt auch für die Probe-Karte im Onboarding. | `gestures.js` |
+| 6 | Runden | Jede Übung hängte ihre Klick-Handler an denselben Bereich, sie blieben die ganze Runde aktiv. Folgen: JS-Fehler bei Wortkacheln, Wörter bei „Finde die Paare“ doppelt vorgelesen, doppelte Töne. | Handler einer Übung werden entfernt, sobald die nächste beginnt. | `play.js` (JS-Fehler), alle Roboter-Läufe |
+| 7 | Runden | Am Handy lag „Nächste Lektion“ am Rundenende hinter der unteren Leiste. | Zahlen in einer Reihe, Figur kleiner, Knopf frei. | `play.js`, `others.js` (Knopf sichtbar und antippbar) |
+| 8 | Verben-Trainer | „nosotros / nosotras“ genau so getippt, wie es in der Tabelle steht, wurde als falsch gewertet. | Beide Formen zusammen zählen als richtig. | `others.js gram` (jede gezeigte Lösung wird eingetippt und muss stimmen) |
+| 9 | Physik, BW | Aufgaben wie „Kupfer“ oder „KÖ Gastronomietechnik GmbH“ standen ohne Frage da, vor allem in gemischten Runden. | Die Frage der Einheit („Leiter, Halbleiter oder Isolator?“) steht jetzt darüber. | `play.js`, Bildschirmfotos |
+| 10 | Fächer-Knöpfe | Der Klick-Handler erfasste auch die Seite selbst. Im Normalfall ohne Folgen, aber unsauber. | Nur echte Fächer-Knöpfe zählen. | `crawl.js` |
+| 11 | Startseite | Schnellzugriff-Kacheln standen unausgewogen (eine allein in der letzten Reihe). | Letzte Kachel über die ganze Breite. | Bildschirmfotos |
+| 12 | Spiele | Lange Wörter brachen mitten im Wort um („Arbeitsintegra tion“). | Silbentrennung in den schmalen Kacheln. | Bildschirmfotos |
+| 13 | Neue Nutzer | Roberts Hausübungen und sein Testdatum waren für alle voreingestellt. Einheiten hießen „Deine Notizen“ und „Meine Korrekturen“. | Start ohne Hausübungen und Ziele. Neutrale Namen („Sätze und Fehler“, „Typische Fehler“). | `onb.js` (hw 0, goals 0) |
+| 14 | Upload | Beim Lesen stand „Jetzt liest Claude“, obwohl Gemini liest. | „Jetzt liest die KI“. | `ai.js` |
+| 15 | Physik, Musik, BW, Deutsch, Mathe | In Wiederholungen, Tests und Plan-Runden mussten auch lange Antworten getippt werden („unsichtbare Linien zwischen + und − Pol“), im Plan jede Karte bis zu dreimal. | Getippt wird nur, was kurz ist (höchstens 4 Wörter), und erst am Schluss: im Plan 1, 2 oder 3 Antworten, im Test höchstens die Hälfte. Der Rest wird ausgewählt. | `play.js` (`kinds`, `plan`, Test-Knoten) |
+| 16 | BW | Antwort „gemischte Firma / Gemischte Firma“ stand doppelt in der Auswahl. | Einfach „gemischte Firma“ (Groß- und Kleinschreibung zählt beim Prüfen ohnehin nicht). | `data.js` |
+| 17 | Tests | Auch mit 30 % richtig stand am Ende „Test geschafft!“ mit Konfetti. | Unter der Hälfte heißt es „Test beendet“ mit dem ehrlichen Hinweis, den Test nach dem Wiederholen noch einmal zu machen. Ab 80 % „Test bestanden“. | Bildschirmfoto, `play.js` |
+
+## Neu gebaut und getestet
+
+- Onboarding in 5 Schritten (Name, Fach, Probe-Karte, Tagesziel und Aussehen, Start). Test: `onb.js` auf 430x739, 360x640 und 1440x900.
+- Lektionen: erst zeigen, dann erkennen, hören und bauen, am Schluss nur zwei passende kurze Wörter schreiben. Pro Runde steigt eine Karte höchstens eine Stufe. Test: `play.js`.
+- KI für alle: `config.js` mit gemeinsamem Schlüssel oder Zwischenserver, eigener Schlüssel hat Vorrang. Test: `ai.js` (nachgestellte KI, Foto hochladen bis Speichern, Fehlermeldungen, Anruf).
+
+## Letzter kompletter Durchlauf
+
+17. Dezember 2026, auf dem fertigen Stand (mit der neuen Englisch-Grammatik): 37 Läufe, 298 gespielte Runden, 0 offene Auffälligkeiten.
+
+| Was | Ergebnis |
+|---|---|
+| Alle 10 Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler |
+| Alle 783 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
+| Onboarding auf drei Bildschirmgrößen | läuft bis in die erste Runde, Start ohne Hausübungen und Ziele |
+| Runden mit echten Klicks (Lektionen, Wiederholung, Test in jedem Fach, 8 Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | 298 Runden, 0 Auffälligkeiten, 0 JS-Fehler |
+| Gesten mit echtem Touch (430x739 und 360x640) | 49 von 49 und 49 von 49 |
+| Springen im Lernpfad und in Vokabeln (Handy, PC, beide Stile) | kein Springen |
+| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 617 Tipps, 0 Befunde, 0 JS-Fehler |
+| KI und Upload mit nachgestelltem Gemini | 35 von 35 |
+| Spiele in allen Fächern (430x739 und 360x640) | 156 von 156 und 156 von 156 |
+| Verben-Trainer | 136 von 136 |
+| „Alles mischen“ und „Alles erklären“ | 13 von 13 und 46 von 46 |
+
+## Kein Fehler, aber gut zu wissen
+
+- Öffnet man den Lernpfad, fährt die Seite weich zur aktuellen Lektion. Das ist Absicht.
+- Thema im Verben-Trainer öffnen, Beispielblatt starten: neue Unterseite, beginnt oben. Absicht.
+- Fach im Lernpfad wechseln: die Seite fährt zur aktuellen Lektion des neuen Fachs. Absicht.
+- „Alles zurücksetzen“ im Profil: die App beginnt von vorn, also oben. Absicht. `crawl.js` führt diese vier Fälle als „gewollt“ und zählt sie nicht als Befund.
+- Der Verben-Trainer fragt Formen bewusst durch Tippen ab, mit „Erst lernen“ davor.
+
+## Hier nicht prüfbar (bitte am echten Gerät ansehen)
+
+- Echte Sprachausgabe und Mikrofon am iPhone (hier nur nachgestellt).
+- Echte Antworten von Gemini (hier nachgestellt, die Wege und Fehlermeldungen sind geprüft).
+- Das Laden von three.js und pdf.js vom CDN (im Test lokal umgeleitet) und die veröffentlichte Seite selbst.
+- Wischen vom Bildschirmrand (Zurück-Geste von Safari) und die installierte App vom Home-Bildschirm.
+
+## So wird wieder getestet
+
+Voraussetzung: Node mit Playwright (`NODE_PATH` zeigt darauf) und einmalig `mkdir -p qa/cdn && cd qa/cdn && npm init -y && npm i three@0.170.0 pdfjs-dist@4.10.38 --ignore-scripts`.
+
+`qa/run.sh` startet alles und schreibt `qa/logs/ERGEBNIS.txt`. Einzelne Teile:
+
+| Skript | Prüft |
+|---|---|
+| `screens.js` | Alle 10 Seiten in allen 7 Fächern, Handy und PC, auch Schwarz-Weiß und Dunkel: JS-Fehler, Überlauf, „undefined“ |
+| `data.js` | Jede Karte nimmt ihre eigene Lösung an (Tippen, Bauen, beide Richtungen) |
+| `onb.js` | Onboarding auf drei Bildschirmgrößen bis zur ersten Runde |
+| `play.js` | Roboter spielt Runden mit echten Klicks: `nodes` (Lektionen, Wiederholung, Test), `kinds` (kurz, lang, wiederholen, alles, andere Richtung, ohne Schreiben, ohne Hören, streng), `plan` (5-Tage-Plan) |
+| `gestures.js` | Echter Touch: Karten wischen und drehen, Blitz, Fenster herunterziehen, Herunterziehen zum Neuladen, seitlich wischen, untere Leiste |
+| `scroll.js` | Misst, ob ein angetippter Abschnitt im Lernpfad und in Vokabeln an seiner Stelle bleibt |
+| `crawl.js` | Tippt auf jeder Seite jeden Knopf und in jedem Fenster jeden Knopf an: JS-Fehler, Überlauf, Springen |
+| `ai.js` | KI-Wege mit nachgestelltem Gemini: Foto hochladen bis Speichern, Zwischenserver, Fehlermeldungen, eigener Schlüssel, ohne KI |
+| `others.js` | Alle 6 Spiele in allen Fächern bis zum Ende, Verben-Trainer komplett, Mischen, „Alles erklären“ |

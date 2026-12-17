@@ -1,7 +1,7 @@
 // palabra: persönliche Lern-App. Diese Datei verbindet alles: Start, Navigation, Startseite, Lernpfad, Vokabeln, Profil.
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
 import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
-import { initCaps, has, onCaps, myFirstName, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL } from './caps.js';
+import { initCaps, has, onCaps, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL, sharedAi } from './caps.js';
 import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, planSel, planCards, PLAN_SKIP, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
@@ -11,6 +11,7 @@ import { vGram } from './grammar.js';
 import { vMix } from './mix.js';
 import { vTour, tourMinutes, tourPos, tourSlides } from './tour.js';
 import { initPullToRefresh } from './ptr.js';
+import { startOnboarding, onboardingOpen } from './onboard.js';
 
 const view = $('#view'), root = document.documentElement;
 initCaps(); initSheet(); initMicro(); initPullToRefresh();
@@ -24,8 +25,8 @@ fx.mascot = { ok: false, mount(el) { if (el && mascotFailed && !el.querySelector
 import('./mascot.js').then(m => {
   const real = new m.Mascot(); if (!real.ok) throw new Error('webgl');
   real.setStyle(S.prefs.style); fx.mascot = real;
-  const st = $('[data-mascot]', view); if (st) real.mount(st);
-}).catch(() => { mascotFailed = true; const st = $('[data-mascot]', view); if (st) fx.mascot.mount(st); });
+  const st = $('.onb [data-mascot]') || $('[data-mascot]', view); if (st) real.mount(st);
+}).catch(() => { mascotFailed = true; const st = $('.onb [data-mascot]') || $('[data-mascot]', view); if (st) fx.mascot.mount(st); });
 import('./bg.js').then(m => { try { fx.bg = m.startBg($('#bg')); fx.bg.mood(moodFor(route())); } catch { } }).catch(() => { });
 try { const g = grain(); if (g) { $('#grainImg').setAttribute('href', g); root.style.setProperty('--grain', `url(${g})`); } } catch { }
 // Aquarell-Masken für Kleckse, Pinselzüge und Knöpfe (einmal beim Start gemalt)
@@ -78,34 +79,39 @@ GAME_IDS.forEach(id => routes[id] = vGames);
 const route = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : 'heute';
 const moodFor = n => n === 'anruf' ? 'call' : n === 'lektion' ? 'focus' : (n === 'spiele' || GAME_IDS.includes(n)) ? 'play' : 'calm';
 let cleanups = [];
-const ctx = { updHeader, cleanup: fn => cleanups.push(fn), render: () => render() };
+const ctx = { updHeader, cleanup: fn => cleanups.push(fn), render: () => render(true) };
 // Jede Seite hängt ihre Handler an #view. Damit sich nach mehrmaligem Öffnen nichts stapelt, gehören alle Handler
 // zu einem Signal, das beim nächsten Seitenwechsel abgebrochen wird.
 let viewAbort = new AbortController();
 { const add = view.addEventListener.bind(view); view.addEventListener = (type, fn, opts) => add(type, fn, { ...(typeof opts === 'object' && opts ? opts : { capture: !!opts }), signal: viewAbort.signal }); }
-function render() {
-  const name = route();
+// Seitenwechsel (Hash geändert oder top === true) beginnt oben. Wird dieselbe Seite nur neu gezeichnet
+// (etwas gespeichert, gelöscht, ausgeblendet), bleibt man genau dort, wo man war.
+let lastRoute = '';
+function render(top) {
+  const name = route(), nav = top === true || top instanceof Event || name !== lastRoute, keepY = nav ? 0 : scrollY; lastRoute = name;
   cleanups.forEach(f => { try { f(); } catch { } }); cleanups = [];
   viewAbort.abort(); viewAbort = new AbortController(); view.onclick = null;   // Klick-Handler der vorigen Seite entfernen
-  fx.mascot.unmount(); closeSheet(); stopSay();
+  if (!onboardingOpen()) fx.mascot.unmount(); closeSheet(); stopSay();
   document.body.classList.remove('focus'); document.body.dataset.route = name;
   if (name !== 'lektion' && !GAME_IDS.includes(name)) ctx.from = name;   // dorthin führt das Kreuz in einer Runde zurück
   const tab = name === 'lektion' ? 'pfad' : GAME_IDS.includes(name) ? 'spiele' : name;
   $$('.tabs a[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  view.className = ''; view.innerHTML = '';
+  view.className = ''; view.style.minHeight = ''; view.innerHTML = '';
   routes[name](view, ctx, name);
-  view.classList.add('rise'); [...view.children].forEach((c, i) => c.style.setProperty('--d', i));
-  const st = $('[data-mascot]', view); if (st) fx.mascot.mount(st);
+  if (nav) { view.classList.add('rise'); [...view.children].forEach((c, i) => c.style.setProperty('--d', i)); }
+  const st = $('[data-mascot]', view); if (st && !onboardingOpen()) fx.mascot.mount(st);
   fadeEdges(view); updSync();
-  scrollTo({ top: 0, behavior: 'instant' });
+  scrollTo({ top: keepY, behavior: 'instant' });
   moveBlob(); mood(moodFor(name)); updHeader();
 }
 addEventListener('hashchange', render);
+// Tipp auf den Reiter, auf dem man schon ist: zurück nach oben (wie in nativen Apps)
+document.addEventListener('click', e => { const a = e.target.closest('.tabs a[href]'); if (a && a.getAttribute('href') === '#' + route() && location.hash.slice(1) === route() && scrollY > 4) { e.preventDefault(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); } });
 // Kurs wechseln (Chips auf mehreren Seiten)
 const chipsCourses = () => `<div class="chips courses" role="tablist" aria-label="Kurs">${COURSES.map(c => `<button class="chip ${c.id === S.prefs.course ? 'on' : ''}" role="tab" aria-selected="${c.id === S.prefs.course}" data-course="${c.id}">${esc(c.name)}</button>`).join('')}</div>`;
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-course]'); if (!b || b.dataset.course === S.prefs.course) return;
-  S.prefs.course = b.dataset.course; touch('prefs'); applyStyle(); render();
+  const b = e.target.closest('button[data-course]'); if (!b || b.dataset.course === S.prefs.course) return;
+  S.prefs.course = b.dataset.course; touch('prefs'); applyStyle(); render(true);
 });
 
 /* ---------- Weiterlernen: Rundenlänge wählen ---------- */
@@ -190,16 +196,10 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- Erster Start ---------- */
-async function welcome() {
-  const first = await myFirstName();
-  const b = openSheet(`<div class="welcome"><p class="label">Willkommen</p><h2>Das ist deine Lern-App.</h2>
-    <p class="lead">Deine Vokabeln aus Unidad 2 sind schon drin, dazu deine Sätze und Korrekturen aus den Notizen. Ladore und Ladora begleiten dich.</p>
-    <label class="fld"><span>Wie soll ich dich nennen?</span><input class="field" id="wName" maxlength="24" autocomplete="given-name" placeholder="Dein Vorname" value="${esc(S.prefs.me || first)}"></label>
-    <div class="fld"><span>Tagesziel</span><div class="chips" id="wGoal">${[20, 30, 50, 100].map(n => `<button class="chip ${n === S.prefs.goal ? 'on' : ''}" data-n="${n}">${n} XP</button>`).join('')}</div></div>
-    <button class="btn big block" id="wGo">Los geht’s</button></div>`, { onClose: () => { if (!S.seen) { S.seen = true; touch(); } } });
-  $('#wGoal', b).addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.prefs.goal = +c.dataset.n; $$('#wGoal .chip', b).forEach(x => x.classList.toggle('on', x === c)); });
-  const go = () => { S.prefs.me = $('#wName', b).value.trim().slice(0, 24); S.seen = true; touch('prefs'); closeSheet(); render(); fx.mascot.react('wave'); };
-  $('#wGo', b).onclick = go; $('#wName', b).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+// Die Einführung (onboard.js) fragt Name, Fach, Tagesziel und Aussehen ab. Im Profil lässt sie sich nochmal ansehen.
+function welcome() {
+  if (location.hash && location.hash !== '#heute') location.hash = '#heute';
+  startOnboarding({ apply: applyStyle, done: start => { render(); fx.mascot.react('wave'); if (start && (nextLesson() || cardsOf(S.prefs.course).length)) startSession({ kind: 'auto' }); } });
 }
 
 /* ---------- Heute ---------- */
@@ -316,7 +316,7 @@ function goalSheet(g) {
 /* ---------- Lernpfad ---------- */
 const PAL = [['#ff5fa2', '#d93d80', '#1d1a26'], ['#3cc3e0', '#1590ad', '#1d1a26'], ['#ffc233', '#e09a00', '#1d1a26'], ['#a48bff', '#6a49d8', '#1d1a26'], ['#3fcf9a', '#1c9a6b', '#1d1a26'], ['#ff8a6b', '#dd5636', '#1d1a26']];   // Farbe, getrockneter Rand, Schrift darauf
 const hashN = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 9973; };
-const openUnits = new Set(); let openInit = '';
+const openUnits = new Set(); let openInit = '', pathStay = false;
 const preview = (d, n) => n.k === 'lesson' ? d.cards.slice(n.a, n.b).slice(0, 2).map(c => solution(c.f)).join(' · ') : n.k === 'review' ? 'Wiederholung' : 'Test';
 function vPath(v) {
   const c = course(), cid = c.id, ds = decks(cid), nx = nextLesson(cid), mono = S.prefs.style === 'mono', st = stats(cid);
@@ -353,16 +353,25 @@ function vPath(v) {
     <div class="path">${html || `<div class="card"><h2>Noch keine Einheit</h2><p class="muted">Für ${esc(c.name)} gibt es noch nichts. Lade ein Blatt hoch oder leg unter Vokabeln eine eigene Einheit an.</p><a class="btn" href="#upload">${ic('upload')}<span>Blatt hochladen</span></a></div>`}</div>`;
   v.addEventListener('click', e => {
     const u = e.target.closest('.unit'); if (!u) return; const d = deckById(u.dataset.deck); if (!d) return;
-    if (e.target.closest('.unit-head')) { const y = u.getBoundingClientRect().top; openUnits.has(d.id) ? openUnits.delete(d.id) : openUnits.add(d.id); const sy = scrollY; render(); const nu = $(`.unit[data-deck="${CSS.escape(d.id)}"]`, view); if (nu) scrollTo({ top: sy + nu.getBoundingClientRect().top - y, behavior: 'instant' }); return; }
+    if (e.target.closest('.unit-head')) {
+      // Der angetippte Kopf bleibt genau dort, wo der Finger ist. Reicht die Seite danach nicht mehr so weit, wird unten Platz gelassen.
+      const y = u.getBoundingClientRect().top; openUnits.has(d.id) ? openUnits.delete(d.id) : openUnits.add(d.id);
+      pathStay = true; try { render(); } finally { pathStay = false; }
+      view.classList.remove('rise');
+      const nu = $(`.unit[data-deck="${CSS.escape(d.id)}"]`, view); if (!nu) return;
+      const want = scrollY + nu.getBoundingClientRect().top - y, max = document.documentElement.scrollHeight - innerHeight;
+      if (want > max) view.style.minHeight = (view.offsetHeight + want - max) + 'px';
+      scrollTo({ top: Math.max(0, want), behavior: 'instant' }); return;
+    }
     const n = e.target.closest('[data-i]'); if (n) nodeSheet(d, +n.dataset.i);
   });
-  const now = $('.node.now', v); if (now && nx && nx.i > 2) setTimeout(() => now.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }), 250);
+  const now = $('.node.now', v); if (!pathStay && now && nx && nx.i > 2) setTimeout(() => now.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }), 250);
 }
 function nodeSheet(d, i) {
   const ns = nodes(d), n = ns[i], done = doneOf(d), s = i < done ? 'done' : i === done ? 'now' : 'todo', qa = deckKind(d) === 'qa';
   const cs = n.k === 'lesson' ? d.cards.slice(n.a, n.b) : [];
   openSheet(`<p class="label">${esc(d.title)}${d.tag ? ' · ' + esc(d.tag) : ''}</p><h2>${nodeName(n)}</h2>
-    ${n.k === 'lesson' ? `<ul class="words">${cs.map(c => `<li><b>${esc(qa ? c.f : solution(c.f))}</b><span>${esc(c.b)}</span></li>`).join('')}</ul>` : `<p class="lead">${n.k === 'review' ? 'Die Wörter der letzten Lektionen kommen gemischt dran. Was wackelt, zuerst.' : 'Alles aus dieser Einheit wird getippt. Danach weißt du, was sitzt.'}</p>`}
+    ${n.k === 'lesson' ? `<ul class="words">${cs.map(c => `<li><b>${esc(qa ? c.f : solution(c.f))}</b><span>${esc(c.b)}</span></li>`).join('')}</ul>` : `<p class="lead">${n.k === 'review' ? 'Die Wörter der letzten Lektionen kommen gemischt dran. Was wackelt, zuerst.' : qa ? 'Alles aus dieser Einheit kommt dran. Danach weißt du, was sitzt.' : 'Alles aus dieser Einheit kommt gemischt dran: erkennen, hören, bauen. Die kurzen Wörter schreibst du am Schluss.'}</p>`}
     ${s === 'todo' ? `<p class="muted small">Du kannst vorspringen. Die Lektionen davor gelten dann als erledigt.</p>` : ''}
     <button class="btn big block" data-go="node" data-deck="${esc(d.id)}" data-i="${i}">${ic('play')}<span>${s === 'done' ? 'Nochmal üben' : s === 'now' ? 'Starten' : 'Hier starten'}</span></button>`);
 }
@@ -381,7 +390,7 @@ function vVocab(v) {
     <div class="row left"><button class="btn ghost" id="vNew">${ic('plus')}<span>Eigene Einheit</span></button></div>`;
   const list = $('#vlist', v);
   function draw() {
-    const q = vq.trim().toLowerCase(); let any = false;
+    const q = vq.trim().toLowerCase(); let any = false; list.style.minHeight = '';
     list.innerHTML = decks(cid).map(d => {
       const qa = deckKind(d) === 'qa', cs = d.cards.filter(x => passF(x) && (!q || x.f.toLowerCase().includes(q) || x.b.toLowerCase().includes(q)));
       if ((q || vf !== 'alle') && !cs.length) return '';
@@ -399,7 +408,14 @@ function vVocab(v) {
     if (e.target.closest('#vPractice')) return practiceSheet();
     if (e.target.closest('#vNew')) return deckSheet();
     const sec = e.target.closest('.vdeck'); if (!sec) return; const d = deckById(sec.dataset.deck); if (!d) return;
-    if (e.target.closest('.vdeck-head')) { vOpen.has(d.id) ? vOpen.delete(d.id) : vOpen.add(d.id); draw(); return; }
+    if (e.target.closest('.vdeck-head')) {
+      // Wie im Lernpfad: der angetippte Kopf bleibt unter dem Finger, auch wenn die Seite kürzer wird
+      const y = sec.getBoundingClientRect().top; vOpen.has(d.id) ? vOpen.delete(d.id) : vOpen.add(d.id); draw();
+      const ns = $(`.vdeck[data-deck="${CSS.escape(d.id)}"]`, list); if (!ns) return;
+      const want = scrollY + ns.getBoundingClientRect().top - y, max = document.documentElement.scrollHeight - innerHeight;
+      if (want > max) list.style.minHeight = (list.offsetHeight + want - max) + 'px';
+      scrollTo({ top: Math.max(0, want), behavior: 'instant' }); return;
+    }
     const act = e.target.closest('[data-act]');
     if (act) {
       const a = act.dataset.act;
@@ -501,10 +517,10 @@ function vMe(v) {
       <div class="fld"><span>Übersetzung im Anruf</span>${chips('mCap', [[1, 'Anzeigen'], [0, 'Verstecken']], S.prefs.captions ? 1 : 0)}</div>
     </div></section>
     ${aiSource === 'claude' ? '' : `<section class="block" id="kiSet"><h3 class="sec">KI</h3><div class="card set">
-      <p class="muted small">Für Blätter lesen, Merk-Tipps und das Telefonat mit Ladora braucht die App einen Gemini-Schlüssel von Google. Du bekommst ihn kostenlos in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Er bleibt nur auf diesem Gerät gespeichert und geht direkt an Google.</p>
-      <label class="fld"><span>Gemini-Schlüssel</span><input class="field" id="mKey" type="password" value="${esc(geminiKey())}" placeholder="AIza…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      ${sharedAi() ? `<p class="muted small"><b>Die KI ist schon für alle eingerichtet.</b> Du musst nichts tun. Blätter lesen, Merk-Tipps und das Telefonat mit Ladora laufen über einen gemeinsamen Zugang. Ist dessen Kontingent einmal aufgebraucht, kannst du hier einen eigenen Schlüssel aus <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> eintragen. Er bleibt nur auf diesem Gerät.</p>` : `<p class="muted small">Für Blätter lesen, Merk-Tipps und das Telefonat mit Ladora braucht die App einen Gemini-Schlüssel von Google. Du bekommst ihn kostenlos in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Er bleibt nur auf diesem Gerät gespeichert und geht direkt an Google.</p>`}
+      <label class="fld"><span>${sharedAi() ? 'Eigener Gemini-Schlüssel (freiwillig)' : 'Gemini-Schlüssel'}</span><input class="field" id="mKey" type="password" value="${esc(geminiKey())}" placeholder="AIza…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
       <details class="adv"><summary>Modell</summary><label class="fld"><span>Modell-ID</span><input class="field" id="mModel" value="${esc(geminiModel())}" placeholder="${DEFAULT_MODEL}" autocapitalize="off" autocorrect="off" spellcheck="false"></label></details>
-      <div class="row"><button class="btn ghost" id="mKeyTest" ${geminiKey() ? '' : 'disabled'}>Testen</button><button class="btn" id="mKeySave">Speichern</button></div>
+      <div class="row"><button class="btn ghost" id="mKeyTest" ${geminiKey() || sharedAi() ? '' : 'disabled'}>Testen</button><button class="btn" id="mKeySave">Speichern</button></div>
       <p class="muted small" id="mKeyInfo" aria-live="polite"></p>
     </div></section>`}
     <section class="block"><h3 class="sec">Was hier gerade geht</h3><div class="card set"><div class="kv">
@@ -517,6 +533,7 @@ function vMe(v) {
     </div></section>
     <section class="block"><h3 class="sec">Daten</h3><div class="card set">
       ${hid ? `<button class="btn ghost" id="mRestore">${hid} ausgeblendete ${hid === 1 ? 'Einheit' : 'Einheiten'} zurückholen</button>` : ''}
+      <button class="btn ghost" id="mIntro">Einführung nochmal ansehen</button>
       <button class="btn ghost danger" id="mReset">Alles zurücksetzen</button>
     </div></section>`;
   const set = (id, fn) => $('#' + id, v).addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $$('#' + id + ' .chip', v).forEach(x => x.classList.toggle('on', x === c)); fn(c.dataset.v); touch('prefs'); });
@@ -531,14 +548,15 @@ function vMe(v) {
   $('#mName', v).addEventListener('change', e => { S.prefs.me = e.target.value.trim().slice(0, 24); touch('prefs'); updHeader(); toast('Gespeichert.'); });
   v.addEventListener('click', e => { if (e.target.closest('[data-style-set]')) setTimeout(() => $$('[data-style-set].chip', v).forEach(c => c.classList.toggle('on', c.dataset.styleSet === S.prefs.style)), 0); });
   const rs = $('#mRestore', v); if (rs) rs.onclick = () => { restoreHidden(); render(); toast('Alle Einheiten sind wieder da.'); };
-  $('#mReset', v).onclick = async () => { if (await confirmSheet('Wirklich alles zurücksetzen?', 'Fortschritt, eigene Einheiten und Hausübungen werden auf diesem Gerät und in deinem Konto gelöscht. Deine Vokabeln aus Unidad 2 bleiben.', 'Zurücksetzen')) { await resetAll(); location.reload(); } };
+  $('#mIntro', v).onclick = () => welcome();
+  $('#mReset', v).onclick = async () => { if (await confirmSheet('Wirklich alles zurücksetzen?', 'Fortschritt, eigene Einheiten und Hausübungen werden auf diesem Gerät gelöscht. Die mitgelieferten Fächer bleiben.', 'Zurücksetzen')) { await resetAll(); location.reload(); } };
   const kS = $('#mKeySave', v);
   if (kS) {
     const info = $('#mKeyInfo', v), test = async () => {
       info.textContent = 'Ich frage Gemini kurz …';
       try { await testKey(); info.textContent = 'Läuft. Die KI ist bereit.'; sfx.ok(); } catch (e) { info.textContent = aiMsg(e) || 'Das hat nicht geklappt.'; }
     };
-    kS.onclick = () => { const k = $('#mKey', v).value.trim(); info.textContent = k ? 'Gespeichert.' : 'Schlüssel entfernt.'; setGeminiKey(k, $('#mModel', v).value); $('#mKeyTest', v).disabled = !k; if (k) test(); else info.textContent = 'Schlüssel entfernt.'; };
+    kS.onclick = () => { const k = $('#mKey', v).value.trim(); info.textContent = k ? 'Gespeichert.' : 'Schlüssel entfernt.'; setGeminiKey(k, $('#mModel', v).value); $('#mKeyTest', v).disabled = !k && !sharedAi(); if (k) test(); else info.textContent = sharedAi() ? 'Eigener Schlüssel entfernt. Es gilt wieder der gemeinsame Zugang.' : 'Schlüssel entfernt.'; };
     $('#mKeyTest', v).onclick = test;
   }
   countUp($('#sXp', v), xpTotal(), 800);
@@ -549,5 +567,5 @@ function vMe(v) {
 applyStyle(); updHeader(); render();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const quiet = () => !document.body.classList.contains('focus') && !$('#sheet').classList.contains('open') && !['upload', 'anruf', ...GAME_IDS].includes(route());
-Promise.race([initSync(() => { applyStyle(); if (quiet()) render(); else updHeader(); }), wait(2500)]).then(() => { if (!S.seen) welcome(); });
+Promise.race([initSync(() => { applyStyle(); if (quiet()) render(); else updHeader(); }), wait(2500)]).then(() => { if (!S.seen && !document.body.classList.contains('focus')) welcome(); });
 addEventListener('pagehide', () => flush());
