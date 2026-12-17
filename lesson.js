@@ -121,9 +121,19 @@ const addTime = s => { try { localStorage.setItem(TIME, JSON.stringify({ d: iso(
 const PLAN = 'palabra.plan';
 const planAll = () => { try { return JSON.parse(localStorage.getItem(PLAN) || '{}'); } catch { return {}; } };
 const planSave = a => { try { localStorage.setItem(PLAN, JSON.stringify(a)); } catch { } };
+// Standard: bei Spanisch ohne das Mexiko-Kapitel (Maya-Ruinen, Kultur). Fokus-Einheiten kommen zuerst und werden öfter wiederholt.
+export const PLAN_SKIP = { es: ['u2-218m'] };
+const planPick = (cid, pl) => {
+  const skip = new Set(pl.skip || []), focus = new Set(pl.focus || []);
+  const cs = cardsOf(cid).filter(c => !skip.has(c.deck));
+  return [...cs.filter(c => focus.has(c.deck)), ...cs.filter(c => !focus.has(c.deck))];
+};
+export const planCards = (cid = S.prefs.course) => { const pl = planAll()[cid]; return pl ? planPick(cid, pl) : cardsOf(cid).filter(c => !(PLAN_SKIP[cid] || []).includes(c.deck)); };
+export function planSel(cid, skip, focus) { const all = planAll(); if (all[cid]) { all[cid].skip = skip; all[cid].focus = focus; delete all[cid].today; planSave(all); } }
 export function planOf(cid = S.prefs.course) {
   const all = planAll(), pl = all[cid]; if (!pl) return null;
-  const cs = cardsOf(cid), day = dayNo() - pl.start + 1, today = iso();
+  if (!pl.skip) { pl.skip = PLAN_SKIP[cid] || []; pl.focus = pl.focus || []; delete pl.today; all[cid] = pl; planSave(all); }
+  const cs = planPick(cid, pl), day = dayNo() - pl.start + 1, today = iso();
   if (!pl.today || pl.today.d !== today) {
     const fresh = cs.filter(c => isNew(c)), left = Math.max(1, pl.days - day + 1);
     pl.today = { d: today, ids: fresh.slice(0, Math.ceil(fresh.length / left)).map(c => c.id) }; all[cid] = pl; planSave(all);
@@ -132,7 +142,7 @@ export function planOf(cid = S.prefs.course) {
   return { ...pl, day, ids, todo, doneToday: ids.length - todo.length, total: cs.length, learned: cs.length - newIds.size };
 }
 export function planDays(cid, days) { const all = planAll(); if (all[cid]) { all[cid].days = days; delete all[cid].today; planSave(all); } }
-export function planStart(cid, mode, days = 5) { const all = planAll(); all[cid] = { start: dayNo(), days, mode }; planSave(all); }
+export function planStart(cid, mode, days = 5, skip = PLAN_SKIP[cid] || [], focus = []) { const all = planAll(); all[cid] = { start: dayNo(), days, mode, skip, focus }; planSave(all); }
 export function planMode(cid, mode) { const all = planAll(); if (all[cid]) { all[cid].mode = mode; planSave(all); } }
 export function planStop(cid) { const all = planAll(); delete all[cid]; planSave(all); }
 // Gleiche Karte nie zweimal direkt hintereinander
@@ -195,13 +205,13 @@ function build(sess) {
   if (sess.kind === 'cards') { const all = cardsOf(null).filter(c => sess.ids.includes(c.id)).slice(0, 30); return all.length ? { title: sess.title || 'Gezielt üben', items: reviewItems(all).map(it => sess.write && it.type === 'choice' ? { ...it, type: 'type' } : it), bonus: 5 } : null; }
   if (sess.kind === 'plan') {
     const pl = planOf(cid); if (!pl) return null;
-    const per = { kurz: 5, mittel: 6, lang: 6 }[pl.mode] || 6, ids = pl.todo.slice(0, per), all = cardsOf(cid);
+    const per = { kurz: 5, mittel: 6, lang: 6 }[pl.mode] || 6, ids = pl.todo.slice(0, per), all = planPick(cid, pl), foc = new Set(pl.focus || []);
     const title = `Tag ${Math.min(pl.day, pl.days)} von ${pl.days} · ${MODES[pl.mode] || 'Mittel'}`;
     // Portion geschafft: Gelerntes festigen, das Wackeligste zuerst
-    if (!ids.length) { const old = weakFirst(shuffle(all.filter(c => !isNew(c)))).slice(0, per); return old.length ? { title: title + ' · Festigen', items: planItems(old, pl.mode, [], true), bonus: 5, plan: true } : null; }
+    if (!ids.length) { const known = all.filter(c => !isNew(c)), fk = weakFirst(shuffle(known.filter(c => foc.has(c.deck)))), rest = weakFirst(shuffle(known.filter(c => !foc.has(c.deck)))); const old = foc.size ? [...fk.slice(0, Math.ceil(per * 2 / 3)), ...rest].slice(0, per) : rest.slice(0, per); return old.length ? { title: title + ' · Festigen', items: planItems(old, pl.mode, [], true), bonus: 5, plan: true } : null; }
     const cs = all.filter(c => ids.includes(c.id));
     // Ein paar Wörter von vorher mischen sich dazu, damit nichts verloren geht
-    const due = dueCards(cid).filter(c => !ids.includes(c.id)), older = shuffle(all.filter(c => !isNew(c) && !ids.includes(c.id) && !due.includes(c)));
+    const inSel = new Set(all.map(c => c.id)), due = dueCards(cid).filter(c => !ids.includes(c.id) && inSel.has(c.id)).sort((a, b) => foc.has(b.deck) - foc.has(a.deck)), older = shuffle(all.filter(c => !isNew(c) && !ids.includes(c.id) && !due.includes(c)));
     const rev = [...shuffle(due), ...older].slice(0, { kurz: 1, mittel: 2, lang: 3 }[pl.mode] || 1);
     return { title, items: planItems(cs, pl.mode, rev), bonus: 5, plan: true };
   }

@@ -2,7 +2,7 @@
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
 import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
 import { initCaps, has, onCaps, myFirstName, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL } from './caps.js';
-import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
+import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, planSel, planCards, PLAN_SKIP, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
 import { vUpload, parseLines } from './upload.js';
@@ -115,8 +115,8 @@ function roundSheet() {
   const planBox = pl ? `<div class="plan-box"><div class="plan-top"><span><b>5-Tage-Plan · Tag ${Math.min(pl.day, pl.days)} von ${pl.days}</b><small>${pl.todo.length ? `Heute noch ${pl.todo.length} von ${pl.ids.length} neuen ${c.kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft. Jetzt festigen.'} · gesamt ${pl.learned} von ${pl.total}</small><small>${Math.round(timeToday() / 60)} von ${PLAN_MIN} Minuten heute gelernt</small></span></div>
       <div class="chips" id="pMode">${Object.entries(MODES).map(([k, t]) => `<button class="chip ${pl.mode === k ? 'on' : ''}" data-v="${k}">${t}</button>`).join('')}</div>
       <p class="muted small" id="pModeTxt">${modeTxt(pl.mode, pl.todo.length)}</p>${row('plan', 'Plan-Runde', pl.todo.length ? `Neue ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'} lernen, Schreiben erst am Schluss` : 'Gelerntes festigen', 'flame', false)}
-      <button class="link small" id="pStop">Plan beenden</button></div>`
-    : `<div class="plan-box off">${row('planNew', 'In 5 Tagen alles lernen', `Alle ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}, jeden Tag eine feste Portion`, 'flame', !cardsOf(c.id).length)}</div>`;
+      <div class="plan-links">${c.kind === 'lang' ? '<button class="link small" id="pPick">Vokabeln auswählen</button>' : ''}<button class="link small" id="pStop">Plan beenden</button></div></div>`
+    : `<div class="plan-box off">${row('planNew', 'In 5 Tagen alles lernen', `${planCards(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}, du wählst die Einheiten, jeden Tag eine feste Portion`, 'flame', !cardsOf(c.id).length)}</div>`;
   const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>Wie lange magst du lernen?</h2>${planBox}
     <div class="rounds">
     ${row('auto', 'Normal', nx ? `${esc(nx.deck.title)}, ${nx.node.k === 'lesson' ? 'Lektion ' + nx.node.n : nx.node.k === 'review' ? 'Wiederholung' : 'Test'}` : 'Alles geschafft. Es wird wiederholt.', 'path', !nx && !due)}
@@ -127,6 +127,7 @@ function roundSheet() {
     </div>${c.kind === 'lang' ? `<div class="fld dir-set"><span>Abfragen</span><div class="chips" id="rDir"><button class="chip ${S.prefs.dir !== 'fl' ? 'on' : ''}" data-v="de">Deutsch → ${esc(c.name)}</button><button class="chip ${S.prefs.dir === 'fl' ? 'on' : ''}" data-v="fl">${esc(c.name)} → Deutsch</button></div></div>` : ''}<p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
   b.addEventListener('click', e => {
     const md = e.target.closest('#pMode .chip'); if (md) { planMode(c.id, md.dataset.v); $$('#pMode .chip', b).forEach(x => x.classList.toggle('on', x === md)); $('#pModeTxt', b).textContent = modeTxt(md.dataset.v, pl.todo.length); return; }
+    if (e.target.closest('#pPick')) { closeSheet(); setTimeout(pickSheet, 260); return; }
     if (e.target.closest('#pStop')) { planStop(c.id); closeSheet(); toast('Plan beendet.'); render(); return; }
   });
   b.addEventListener('click', e => { const d = e.target.closest('#rDir .chip'); if (d) { S.prefs.dir = d.dataset.v; touch('prefs'); $$('#rDir .chip', b).forEach(x => x.classList.toggle('on', x === d)); return; } });
@@ -135,13 +136,41 @@ function roundSheet() {
 // 5-Tage-Plan starten: Modus wählen
 const modeTxt = (m, left) => MODE_TXT[m] + (left ? ` Für den Rest von heute etwa ${Math.max(1, Math.round(left * MODE_PACE[m]))} Minuten.` : '');
 const MODE_TXT = { kurz: 'Kurz: 5 Wörter, zuordnen und je eine Hör- oder Bau-Aufgabe, am Ende einmal schreiben.', mittel: 'Mittel: 6 Wörter, zuordnen, hören, bauen und sprechen, am Ende zweimal schreiben.', lang: 'Lang: 6 Wörter, alles in beide Richtungen, am Ende dreimal schreiben.' };
+// Welche Einheiten im Plan, welche im Fokus
+function pickHtml(cid, skip, focus) {
+  const ds = decks(cid).filter(d => d.cards.length);
+  return `<div class="fld plan-pick"><span>Welche Vokabeln? <b>${ds.filter(d => !skip.includes(d.id)).length} von ${ds.length}</b></span>
+    <p class="muted small">Tippe eine Einheit an, um sie dazu oder weg zu nehmen. Mit dem Stern kommt sie in den Fokus: zuerst dran und öfter wiederholt.</p>
+    <div class="pick-list">${ds.map(d => { const on = !skip.includes(d.id), f = on && focus.includes(d.id); return `<div class="pick-row ${on ? 'on' : ''} ${f ? 'foc' : ''}"><button class="pick-in" data-pk="${esc(d.id)}"><span class="box">${on ? ic('check') : ''}</span><span><b>${esc(d.title)}</b><small>${d.cards.length} ${deckKind(d) === 'qa' ? 'Aufgaben' : 'Wörter'}${f ? ' · Fokus' : ''}</small></span></button><button class="pick-star" data-pf="${esc(d.id)}" aria-label="Fokus" ${on ? '' : 'disabled'}>${f ? '★' : '☆'}</button></div>`; }).join('')}</div></div>`;
+}
+let pickH = null;   // das Fenster wird wiederverwendet: nur der letzte Auswahl-Handler darf laufen
+function bindPick(b, cid, sel, onChange) {
+  if (pickH) b.removeEventListener('click', pickH);
+  b.addEventListener('click', pickH = e => {
+    const i = e.target.closest('[data-pk]'), f = e.target.closest('[data-pf]'); if (!i && !f) return;
+    const id = (i || f).dataset[i ? 'pk' : 'pf'];
+    if (i) { sel.skip = sel.skip.includes(id) ? sel.skip.filter(x => x !== id) : [...sel.skip, id]; sel.focus = sel.focus.filter(x => !sel.skip.includes(x)); }
+    else sel.focus = sel.focus.includes(id) ? sel.focus.filter(x => x !== id) : [...sel.focus, id];
+    const ds = decks(cid).filter(d => d.cards.length); if (sel.skip.length >= ds.length) { sel.skip = sel.skip.filter(x => x !== id); toast('Mindestens eine Einheit muss dabei sein.'); }
+    $('.plan-pick', b).outerHTML = pickHtml(cid, sel.skip, sel.focus); onChange && onChange();
+  });
+}
+function pickSheet() {
+  const c = course(), pl = planOf(c.id); if (!pl) return;
+  const sel = { skip: [...(pl.skip || [])], focus: [...(pl.focus || [])] };
+  const b = openSheet(`<p class="label">${esc(c.name)} · 5-Tage-Plan</p><h2>Vokabeln auswählen</h2>${pickHtml(c.id, sel.skip, sel.focus)}<button class="btn big block" id="pkOk">Übernehmen</button>`);
+  bindPick(b, c.id, sel);
+  $('#pkOk', b).onclick = () => { planSel(c.id, sel.skip, sel.focus); closeSheet(); const n = planOf(c.id); toast(`Plan: ${n.total} Wörter, heute ${n.todo.length} neue.`); render(); };
+}
 function planSheet() {
-  const c = course(), n = cardsOf(c.id).filter(x => isNew(x)).length, noun = c.kind === 'qa' ? 'Aufgaben' : 'Wörter';
+  const c = course(), sel = { skip: [...(PLAN_SKIP[c.id] || [])], focus: [] }, noun = c.kind === 'qa' ? 'Aufgaben' : 'Wörter';
+  const fresh = () => cardsOf(c.id).filter(x => isNew(x) && !sel.skip.includes(x.deck)).length; let n = fresh();
   const b = openSheet(`<p class="label">${esc(c.name)}</p><h2>In 5 Tagen alles lernen</h2><p class="muted">Noch ${n} neue ${noun}. Jeden Tag kommt eine feste Portion dran, gedacht sind etwa ${PLAN_MIN} Minuten am Tag. In jeder Runde übst du zuerst mit Zuordnen, Hören und Sätze bauen, geschrieben wird erst ganz am Schluss. Den Modus kannst du für jede Runde wechseln.</p>
-    <div class="fld"><span>Wie viele Tage?</span><div class="chips" id="pDays"><button class="chip on" data-v="5">5 Tage, ${Math.ceil(n / 5)} pro Tag</button><button class="chip" data-v="6">6 Tage, ${Math.ceil(n / 6)} pro Tag</button></div></div>
+    ${pickHtml(c.id, sel.skip, sel.focus)}<div class="fld"><span>Wie viele Tage?</span><div class="chips" id="pDays"><button class="chip on" data-v="5">5 Tage, ${Math.ceil(n / 5)} pro Tag</button><button class="chip" data-v="6">6 Tage, ${Math.ceil(n / 6)} pro Tag</button></div></div>
     <div class="rounds">${Object.entries(MODES).map(([k, t]) => `<button class="round" data-m="${k}">${ic(k === 'kurz' ? 'bolt' : k === 'mittel' ? 'path' : 'flame')}<span><b>${t} · etwa ${k === 'kurz' ? '2 bis 3' : k === 'mittel' ? 5 : 8} Minuten pro Runde</b><small>${MODE_TXT[k].split(': ')[1]}</small></span>${ic('back', 'chev')}</button>`).join('')}</div>`);
   let days = 5;
-  b.addEventListener('click', e => { const dchip = e.target.closest('#pDays .chip'); if (dchip) { days = +dchip.dataset.v; $$('#pDays .chip', b).forEach(x => x.classList.toggle('on', x === dchip)); return; } const r = e.target.closest('[data-m]'); if (!r) return; planStart(c.id, r.dataset.m, days); closeSheet(); startSession({ kind: 'plan' }); });
+  bindPick(b, c.id, sel, () => { n = fresh(); const cs = $$('#pDays .chip', b); cs[0].textContent = `5 Tage, ${Math.ceil(n / 5)} pro Tag`; cs[1].textContent = `6 Tage, ${Math.ceil(n / 6)} pro Tag`; });
+  b.addEventListener('click', e => { const dchip = e.target.closest('#pDays .chip'); if (dchip) { days = +dchip.dataset.v; $$('#pDays .chip', b).forEach(x => x.classList.toggle('on', x === dchip)); return; } const r = e.target.closest('[data-m]'); if (!r) return; planStart(c.id, r.dataset.m, days, sel.skip, sel.focus); closeSheet(); startSession({ kind: 'plan' }); });
 }
 // Ganzen Stoff eines Fachs gemischt abfragen, auf Wunsch nur ein Teil davon
 function allSheet() {
