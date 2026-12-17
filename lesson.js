@@ -201,7 +201,13 @@ function planItems(cs, mode, rev = [], known = false) {
   }
   const qa = deckKind(d(cs[0])) === 'qa', writes = { kurz: 1, mittel: 2, lang: 5 }[mode] || 2;
   if (!known) out.push({ type: 'cards', deck: d(cs[0]), cards: cs });
-  if (qa) { cs.forEach(c => add('choice', c)); for (let w = 0; w < Math.min(writes, 3); w++) shuffle(cs).forEach(c => add(d(c).mc ? 'choice' : 'type', c)); return spread(out); }
+  if (qa) {
+    // Fragen-Fächer im Plan: erkennen (kurz 1-mal, mittel 2-mal, lang 3-mal), geschrieben wird nur am Schluss und nur Kurzes: 1, 2 oder 3 Antworten
+    const ch = c => add(d(c).ask ? 'fix' : 'choice', c);
+    cs.forEach(ch); if (mode !== 'kurz') shuffle(cs).forEach(ch); if (mode === 'lang') shuffle(cs).forEach(ch);
+    const nWr = { kurz: 1, mittel: 2, lang: 3 }[mode] || 2, end = weakFirst(shuffle(cs.filter(c => !d(c).mc && !d(c).ask && fitWrite(c, d(c))))).slice(0, nWr).map(c => item('type', c, d(c), { plan: true }));
+    return [...spread(out), ...end];
+  }
   const sent = c => !!d(c).sent, words = cs.filter(c => !sent(c));
   if (words.length >= 3) out.push({ type: 'pairs', deck: d(words[0]), cards: words.slice(0, 6) });
   shuffle(cs).forEach((c, i) => add(sent(c) && c.f.split(' ').length >= 3 ? 'tiles' : i % 2 ? 'choiceR' : 'choice', c));
@@ -215,7 +221,8 @@ function reviewItems(cs, maxWrite = Math.max(2, Math.ceil(cs.length / 3))) {
   cs.forEach((c, i) => {
     const d = deckById(c.deck), qa = deckKind(d) === 'qa', b = P(c.id)[0];
     if (d.ask) { out.push(item('fix', c, d)); return; }
-    if (qa) { out.push(item(d.mc || b < 2 ? 'choice' : 'type', c, d)); return; }
+    // Fragen-Fächer: geschrieben wird nur, was kurz ist und schon sitzt, und auch das erst am Schluss. Lange Antworten werden ausgewählt.
+    if (qa) { if (!d.mc && b >= 2 && fitWrite(c, d) && late.length < maxWrite) late.push(item('type', c, d)); else out.push(item('choice', c, d)); return; }
     const hearOk = speechOk(d) && !muted('listen');
     if (b < 1) out.push(item('choice', c, d, { flip: i % 2 === 1 }));
     else if (b >= 2 && fitWrite(c, d) && late.length < maxWrite) late.push(item(hearOk && b >= 3 && Math.random() < .25 ? 'listen' : 'type', c, d));
@@ -229,6 +236,12 @@ function testItems(cs, d) {
   const wr = pickWrite(cs, d, Math.min(8, Math.ceil(cs.length * .4))), hearOk = speechOk(d) && !muted('listen'), out = [];
   cs.filter(c => !wr.includes(c)).forEach((c, i) => out.push(hearOk && i % 3 === 2 ? item('hear', c, d) : buildOrChoose(c, d, i % 2 === 1)));
   return [...out, ...shuffle(wr).map(c => item('type', c, d))];
+}
+// Test einer Fragen-Einheit: alles kommt dran. Getippt werden nur die kurzen Antworten (höchstens die Hälfte, höchstens 8), am Schluss.
+function qaTestItems(cs, d) {
+  if (d.ask) return cs.map(c => item('fix', c, d)); if (d.mc) return cs.map(c => item('choice', c, d));
+  const wr = pickWrite(cs, d, Math.min(8, Math.ceil(cs.length / 2)));
+  return [...cs.filter(c => !wr.includes(c)).map(c => item('choice', c, d)), ...shuffle(wr).map(c => item('type', c, d))];
 }
 // Erst beibringen, dann abfragen: Eine Karte, die noch nie richtig beantwortet und in dieser Runde noch nicht gezeigt wurde,
 // wird nicht gleich zum Schreiben (oder Hören/Sprechen) abgefragt. Sie kommt zuerst als Lernkarte und dann als Auswahl.
@@ -254,7 +267,7 @@ function build(sess) {
     if (nd.k === 'lesson') return { title: `${d.title} · Lektion ${nd.n}`, items: lessonItems(d, withDeck(d, d.cards.slice(nd.a, nd.b)), nd.n === 1, nd.n), bonus: 10, node: [d, sess.i] };
     if (nd.k === 'review') return { title: `${d.title} · Wiederholung`, items: reviewItems(weakFirst(withDeck(d, d.cards.slice(0, nd.b))).slice(0, 10)), bonus: 8, node: [d, sess.i] };
     const pool = weakFirst(withDeck(d, d.cards)).slice(0, 20);
-    return { title: `${d.title} · Test`, items: deckKind(d) === 'qa' ? shuffle(pool).map(c => item(d.ask ? 'fix' : d.mc ? 'choice' : 'type', c, d)) : testItems(shuffle(pool), d), bonus: 20, node: [d, sess.i], test: true };
+    return { title: `${d.title} · Test`, items: deckKind(d) === 'qa' ? qaTestItems(shuffle(pool), d) : testItems(shuffle(pool), d), bonus: 20, node: [d, sess.i], test: true };
   }
   if (sess.kind === 'review') { const cs = dueCards(cid).slice(0, 15); return cs.length ? { title: 'Wiederholen', items: reviewItems(cs), bonus: 5, mark: 'review' } : null; }
   if (sess.kind === 'short') {

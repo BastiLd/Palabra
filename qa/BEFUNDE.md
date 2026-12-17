@@ -20,6 +20,8 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 12 | Spiele | Lange Wörter brachen mitten im Wort um („Arbeitsintegra tion“). | Silbentrennung in den schmalen Kacheln. | Bildschirmfotos |
 | 13 | Neue Nutzer | Roberts Hausübungen und sein Testdatum waren für alle voreingestellt. Einheiten hießen „Deine Notizen“ und „Meine Korrekturen“. | Start ohne Hausübungen und Ziele. Neutrale Namen („Sätze und Fehler“, „Typische Fehler“). | `onb.js` (hw 0, goals 0) |
 | 14 | Upload | Beim Lesen stand „Jetzt liest Claude“, obwohl Gemini liest. | „Jetzt liest die KI“. | `ai.js` |
+| 15 | Physik, Musik, BW, Deutsch, Mathe | In Wiederholungen, Tests und Plan-Runden mussten auch lange Antworten getippt werden („unsichtbare Linien zwischen + und − Pol“), im Plan jede Karte bis zu dreimal. | Getippt wird nur, was kurz ist (höchstens 4 Wörter), und erst am Schluss: im Plan 1, 2 oder 3 Antworten, im Test höchstens die Hälfte. Der Rest wird ausgewählt. | `play.js` (`kinds`, `plan`, Test-Knoten) |
+| 16 | BW | Antwort „gemischte Firma / Gemischte Firma“ stand doppelt in der Auswahl. | Einfach „gemischte Firma“ (Groß- und Kleinschreibung zählt beim Prüfen ohnehin nicht). | `data.js` |
 
 ## Neu gebaut und getestet
 
