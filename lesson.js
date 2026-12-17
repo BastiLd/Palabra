@@ -391,7 +391,7 @@ export function figure(fig) {
     <p class="fig-out" aria-live="polite">${OHM_TIP}</p>`;
   if (fig === 'knoten') return `<div class="fig knoten"><svg viewBox="0 0 260 150" aria-hidden="true"><path class="w" d="M20 40 L130 75 M20 115 L130 75 M130 75 L240 75"/><path class="ar" d="M66 47 l12 7 -13 4 M66 104 l13 -3 -10 9 M188 69 l11 6 -11 6"/><circle cx="130" cy="75" r="7"/>
     <text x="34" y="28">3 A</text><text x="34" y="142">4 A</text><text x="196" y="62">7 A</text><text x="104" y="104">Knoten</text></svg></div><p class="fig-out">Zufluss 3 A + 4 A = Abfluss 7 A</p>`;
-  if (fig === 'zeit') return `<ol class="fig zeit">${EPOCHEN.map(([n, y, s]) => `<li><b>${esc(n)}</b><span class="y">${esc(y)}</span>${s ? `<small>${esc(s)}</small>` : ''}</li>`).join('')}</ol>`;
+  if (fig === 'zeit') return `<ol class="fig zeit">${EPOCHEN.map(([n, y, s]) => `<li><b>${esc(n)}</b><span class="y">${esc(y.split(' (')[0])}${y.includes(' (') ? `<i class="heft">(${esc(y.split(' (')[1])}</i>` : ''}</span>${s ? `<small>${esc(s)}</small>` : ''}</li>`).join('')}</ol>`;
   return '';
 }
 export function wireFigure(box) {

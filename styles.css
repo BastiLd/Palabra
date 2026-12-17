@@ -788,3 +788,4 @@ body.focus .toast{bottom:auto}
 @keyframes ptrSpin{to{transform:rotate(360deg)}}
 html[data-style=mono] .ptr{border-radius:0;box-shadow:inset 0 0 0 1px var(--line2)}
 html[data-style=mono] .ptr.ready{background:var(--ink);color:var(--paper)}
+.fig.zeit .heft{display:block;font:500 12px var(--fb,inherit);font-style:normal;color:var(--ink3)}
