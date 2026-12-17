@@ -30,6 +30,24 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 - Lektionen: erst zeigen, dann erkennen, hören und bauen, am Schluss nur zwei passende kurze Wörter schreiben. Pro Runde steigt eine Karte höchstens eine Stufe. Test: `play.js`.
 - KI für alle: `config.js` mit gemeinsamem Schlüssel oder Zwischenserver, eigener Schlüssel hat Vorrang. Test: `ai.js` (nachgestellte KI, Foto hochladen bis Speichern, Fehlermeldungen, Anruf).
 
+## Letzter kompletter Durchlauf
+
+17. Dezember 2026, auf dem fertigen Stand (mit der neuen Englisch-Grammatik): 37 Läufe, 298 gespielte Runden, 0 offene Auffälligkeiten.
+
+| Was | Ergebnis |
+|---|---|
+| Alle 10 Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler |
+| Alle 783 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
+| Onboarding auf drei Bildschirmgrößen | läuft bis in die erste Runde, Start ohne Hausübungen und Ziele |
+| Runden mit echten Klicks (Lektionen, Wiederholung, Test in jedem Fach, 8 Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | 298 Runden, 0 Auffälligkeiten, 0 JS-Fehler |
+| Gesten mit echtem Touch (430x739 und 360x640) | 49 von 49 und 49 von 49 |
+| Springen im Lernpfad und in Vokabeln (Handy, PC, beide Stile) | kein Springen |
+| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 617 Tipps, 0 Befunde, 0 JS-Fehler |
+| KI und Upload mit nachgestelltem Gemini | 35 von 35 |
+| Spiele in allen Fächern (430x739 und 360x640) | 156 von 156 und 156 von 156 |
+| Verben-Trainer | 136 von 136 |
+| „Alles mischen“ und „Alles erklären“ | 13 von 13 und 46 von 46 |
+
 ## Kein Fehler, aber gut zu wissen
 
 - Öffnet man den Lernpfad, fährt die Seite weich zur aktuellen Lektion. Das ist Absicht.
