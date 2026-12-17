@@ -85,7 +85,13 @@ const MUTE = 'palabra.mute', HOUR = 36e5;
 const muteMap = () => { try { return JSON.parse(localStorage.getItem(MUTE) || '{}'); } catch { return {}; } };
 export const muted = k => (muteMap()[k] || 0) > Date.now();
 export function muteFor(k, ms = HOUR) { const m = muteMap(); m[k] = ms ? Date.now() + ms : 0; try { localStorage.setItem(MUTE, JSON.stringify(m)); } catch { } }
-const cantBtn = k => `<button class="cant" data-cant="${k}">${k === 'listen' ? 'Kann gerade nicht zuhören' : 'Kann gerade nicht sprechen'}</button>`;
+const cantBtn = k => `<button class="cant" data-cant="${k}">${k === 'listen' ? 'Kann gerade nicht zuhören' : k === 'write' ? 'Kann gerade nicht schreiben' : 'Kann gerade nicht sprechen'}</button>`;
+// Statt Schreiben: bei Wörtern mit mehreren Teilen Satz-Bubbles, sonst Auswählen (abwechselnd in beide Richtungen)
+const nWords = s => variants(s)[0].split(' ').length;
+function noWrite(x, n) {
+  if (deckKind(x.deck) !== 'qa' && x.type === 'type') { const de = !toFl(); if (nWords(de ? x.card.b : x.card.f) >= 2) return { ...x, type: 'tiles', de }; if (nWords(de ? x.card.f : x.card.b) >= 2) return { ...x, type: 'tiles', de: !de }; }
+  return { ...x, type: 'choice', flip: deckKind(x.deck) !== 'qa' && n % 2 === 1 };
+}
 const speechOk = d => deckKind(d) === 'lang' && canSay();
 const item = (type, card, deck, extra = {}) => ({ type, card, deck, ...extra });
 function lessonItems(deck, cs, withRule, n) {
@@ -187,6 +193,23 @@ function reviewItems(cs) {
   return cs.map(c => { const d = deckById(c.deck); const qa = deckKind(d) === 'qa'; if (d.ask) return item('fix', c, d); if (qa) return item(d.mc || P(c.id)[0] < 2 ? 'choice' : 'type', c, d); const b = P(c.id)[0]; return item(b < 1 ? (d.sent && c.f.split(' ').length >= 3 ? 'tiles' : 'choice') : (b >= 2 && speechOk(d) && !muted('listen') && Math.random() < .25 ? 'listen' : 'type'), c, d); });
 }
 const withDeck = (d, cs) => cs.map(c => ({ ...c, deck: d.id }));
+// Erst beibringen, dann abfragen: Eine Karte, die noch nie richtig beantwortet und in dieser Runde noch nicht gezeigt wurde,
+// wird nicht gleich zum Schreiben (oder Hören/Sprechen) abgefragt. Sie kommt zuerst als Lernkarte und dann als Auswahl.
+const ASKS = new Set(['type', 'fix', 'listen', 'speak']);
+function teachFirst(items) {
+  const shown = new Set(), learn = new Map(), out = [];
+  for (const it of items) {
+    if (it.cards) it.cards.forEach(c => shown.add(c.id));
+    const c = it.card; if (!c) { out.push(it); continue; }
+    if (ASKS.has(it.type) && !shown.has(c.id) && !(P(c.id)[2] > 0)) {
+      const k = it.deck.id; if (!learn.has(k)) learn.set(k, { type: 'cards', deck: it.deck, cards: [] }); learn.get(k).cards.push(c);
+      out.push(it.type === 'fix' ? it : { ...it, type: 'choice' });
+    } else out.push(it);
+    shown.add(c.id);
+  }
+  // Alle neuen Karten einmal vorneweg zeigen (je Einheit ein Stapel), danach die Aufgaben
+  return [...learn.values(), ...out];
+}
 function build(sess) {
   const cid = S.prefs.course;
   if (sess.kind === 'node') {
@@ -194,7 +217,7 @@ function build(sess) {
     if (nd.k === 'lesson') return { title: `${d.title} · Lektion ${nd.n}`, items: lessonItems(d, withDeck(d, d.cards.slice(nd.a, nd.b)), nd.n === 1, nd.n), bonus: 10, node: [d, sess.i] };
     if (nd.k === 'review') return { title: `${d.title} · Wiederholung`, items: reviewItems(weakFirst(withDeck(d, d.cards.slice(0, nd.b))).slice(0, 10)), bonus: 8, node: [d, sess.i] };
     const pool = weakFirst(withDeck(d, d.cards)).slice(0, 20);
-    return { title: `${d.title} · Test`, items: shuffle(pool).map(c => item(d.ask ? 'fix' : 'type', c, d)), bonus: 20, node: [d, sess.i], test: true };
+    return { title: `${d.title} · Test`, items: shuffle(pool).map(c => item(d.ask ? 'fix' : d.mc ? 'choice' : 'type', c, d)), bonus: 20, node: [d, sess.i], test: true };
   }
   if (sess.kind === 'review') { const cs = dueCards(cid).slice(0, 15); return cs.length ? { title: 'Wiederholen', items: reviewItems(cs), bonus: 5, mark: 'review' } : null; }
   if (sess.kind === 'short') {
@@ -241,6 +264,7 @@ const LANGNAME = { es: 'Spanisch', en: 'Englisch', de: 'Deutsch' };
 export function vLesson(v, ctx) {
   const sess = pending || { kind: 'auto' }; pending = null;
   let plan = sess.kind === 'auto' ? (() => { const pl = planOf(); if (pl && pl.todo.length) return build({ kind: 'plan' }); const nx = nextLesson(); return nx ? build({ kind: 'node', deck: nx.deck.id, i: nx.i }) : build({ kind: 'review' }); })() : build(sess);
+  if (plan) { plan.items = teachFirst(plan.items); if (muted('write')) { let n = 0; plan.items = plan.items.map(x => x.card && (x.type === 'type' || x.type === 'fix') ? noWrite(x, n++) : x); } }
   if (!plan || !plan.items.length) { v.innerHTML = `<div class="end"><h1>Gerade nichts zu tun</h1><p class="lead">Für diese Auswahl gibt es im Moment keine Aufgaben. Schau im Lernpfad vorbei oder lade ein neues Blatt hoch.</p><a class="btn big" href="#pfad">Zum Lernpfad</a></div>`; return; }
   document.body.classList.add('focus');
   const back = ['heute', 'pfad', 'vokabeln', 'upload', 'ich'].includes(ctx && ctx.from) ? ctx.from : 'pfad';
@@ -275,9 +299,9 @@ export function vLesson(v, ctx) {
     const b = e.target.closest('[data-cant]'); if (!b || phase !== 'answer') return;
     const k = b.dataset.cant; muteFor(k); stopSay();
     // Alle Hör- bzw. Sprech-Aufgaben dieser Runde ersetzen: in Plan-Runden durch Zuordnen, sonst durch Schreiben
-    const kinds = k === 'listen' ? ['listen', 'hear'] : ['speak']; let n = 0;
-    for (let j = i; j < items.length; j++) if (kinds.includes(items[j].type)) { const x = items[j]; items[j] = x.plan || x.type === 'hear' ? { ...x, type: 'choice', flip: n++ % 2 === 0 } : { ...x, type: 'type' }; }
-    toast(k === 'listen' ? 'Okay, eine Stunde lang keine Hör-Aufgaben.' : 'Okay, eine Stunde lang keine Sprech-Aufgaben.', 4500, ['Rückgängig', () => muteFor(k, 0)]);
+    const kinds = k === 'listen' ? ['listen', 'hear'] : k === 'write' ? ['type', 'fix'] : ['speak']; let n = 0;
+    for (let j = i; j < items.length; j++) if (kinds.includes(items[j].type)) { const x = items[j]; items[j] = k === 'write' || muted('write') ? noWrite(x, n++) : x.plan || x.type === 'hear' ? { ...x, type: 'choice', flip: n++ % 2 === 0 } : { ...x, type: 'type' }; }
+    toast(k === 'listen' ? 'Okay, eine Stunde lang keine Hör-Aufgaben.' : k === 'write' ? 'Okay, eine Stunde lang nichts schreiben. Dafür Sätze bauen und auswählen.' : 'Okay, eine Stunde lang keine Sprech-Aufgaben.', 4500, ['Rückgängig', () => muteFor(k, 0)]);
     show();
   });
   function finish(res) {
@@ -528,12 +552,14 @@ const EX = {
     box.innerHTML = `<p class="ex-title">${qa ? 'Schreib die Antwort' : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
     const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : it.deck.course === 'ph' ? 'ph' : 'de') : lang, 'Deine Antwort', false);
     if (it.deck.course === 'ma') inp.inputMode = 'text';
+    box.insertAdjacentHTML('beforeend', cantBtn('write'));
     return { strong: true, hints: () => de ? [iniHint(c.b), ...hintsFor(c, it.deck, 'b')] : hintsFor(c, it.deck, 'f'), check: () => { const r = judge(inp.value, c, { qa, de }); if (r.ok && !qa) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ...r, given: r.ok ? '' : inp.value }; } };
   },
   fix(box, api, it) {
     const lang = course(it.deck.course).lang, c = it.card;
     box.innerHTML = `<p class="ex-title">Finde den Fehler und schreib es richtig</p>${coach(`<div class="word long wrong-sample"><span>${esc(c.f)}</span></div>`, 'ladora')}`;
     const inp = writeBox(box, api, lang, 'Richtig geschrieben', false);
+    box.insertAdjacentHTML('beforeend', cantBtn('write'));
     return { strong: true, hints: () => [c.ex || 'Achte auf Akzente und Großschreibung.', 'Anfang: ' + initials(c.b)], check: () => { const r = judge(inp.value, c, { qa: true, strict: true }); return { ...r, given: r.ok ? '' : inp.value }; } };
   },
   speak(box, api, it) {
