@@ -9,6 +9,7 @@ import { vUpload, parseLines } from './upload.js';
 import { vCall } from './call.js';
 import { vGram } from './grammar.js';
 import { vMix } from './mix.js';
+import { vTour, tourMinutes, tourPos, tourSlides } from './tour.js';
 import { initPullToRefresh } from './ptr.js';
 
 const view = $('#view'), root = document.documentElement;
@@ -72,7 +73,7 @@ onSync(updSync);
 
 /* ---------- Navigation ---------- */
 const GAME_IDS = GAMES.map(g => g.id);
-const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram, mischen: vMix };
+const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram, mischen: vMix, stoff: vTour };
 GAME_IDS.forEach(id => routes[id] = vGames);
 const route = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : 'heute';
 const moodFor = n => n === 'anruf' ? 'call' : n === 'lektion' ? 'focus' : (n === 'spiele' || GAME_IDS.includes(n)) ? 'play' : 'calm';
@@ -123,6 +124,7 @@ function roundSheet() {
     ${row('short', 'Kurz', seen >= 3 ? 'Fünf Aufgaben, nur Bekanntes' : 'Fünf Aufgaben zum Reinkommen', 'bolt', !nx && seen < 3)}
     ${row('review', 'Nur wiederholen', due ? `${due} ${due === 1 ? 'Karte ist' : 'Karten sind'} fällig` : 'Gerade ist nichts fällig', 'repeat', !due)}
     ${row('long', 'Lang', 'Eine Lektion und danach wiederholen', 'flame', !nx)}
+    ${c.kind === 'qa' ? row('tour', 'Alles erklären lassen', `Ladora liest dir den ganzen Stoff vor, etwa ${tourMinutes(c.id)} Minuten`, 'speaker', !cardsOf(c.id).length) : ''}
     ${row('all', 'Ganzen Stoff abfragen', `Alle Einheiten gemischt, ${cardsOf(c.id).length} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}`, 'book', !cardsOf(c.id).length)}
     </div>${c.kind === 'lang' ? `<div class="fld dir-set"><span>Abfragen</span><div class="chips" id="rDir"><button class="chip ${S.prefs.dir !== 'fl' ? 'on' : ''}" data-v="de">Deutsch → ${esc(c.name)}</button><button class="chip ${S.prefs.dir === 'fl' ? 'on' : ''}" data-v="fl">${esc(c.name)} → Deutsch</button></div></div>` : ''}<p class="muted small">Fehler kosten nichts. Was noch nicht sitzt, kommt einfach früher wieder.</p>`);
   b.addEventListener('click', e => {
@@ -131,7 +133,7 @@ function roundSheet() {
     if (e.target.closest('#pStop')) { planStop(c.id); closeSheet(); toast('Plan beendet.'); render(); return; }
   });
   b.addEventListener('click', e => { const d = e.target.closest('#rDir .chip'); if (d) { S.prefs.dir = d.dataset.v; touch('prefs'); $$('#rDir .chip', b).forEach(x => x.classList.toggle('on', x === d)); return; } });
-  b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); if (r.dataset.round === 'all') setTimeout(allSheet, 260); else if (r.dataset.round === 'planNew') setTimeout(planSheet, 260); else startSession({ kind: r.dataset.round }); });
+  b.addEventListener('click', e => { const r = e.target.closest('[data-round]'); if (!r || r.disabled) return; closeSheet(); if (r.dataset.round === 'all') setTimeout(allSheet, 260); else if (r.dataset.round === 'tour') location.hash = '#stoff'; else if (r.dataset.round === 'planNew') setTimeout(planSheet, 260); else startSession({ kind: r.dataset.round }); });
 }
 // 5-Tage-Plan starten: Modus wählen
 const modeTxt = (m, left) => MODE_TXT[m] + (left ? ` Für den Rest von heute etwa ${Math.max(1, Math.round(left * MODE_PACE[m]))} Minuten.` : '');
@@ -249,7 +251,7 @@ function vHome(v) {
     <div class="plan">${todo.map(x => `<a ${x.href ? `href="${x.href}"` : `href="#lektion" data-go="${x.go}"`} class="${isDone(x.id) ? 'done' : ''}"><span class="p-ic">${ic(isDone(x.id) ? 'check' : x.icon)}</span><span class="p-t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${ic('back', 'chev')}</a>`).join('')}</div>
   </section>
   <section class="block">
-    <div class="quick"><a href="#mischen">${ic('grid')}<b>Alles mischen</b><small>Fächer wie in der Schule</small></a><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${c.kind === 'qa' && st.total ? `<a href="#" data-go="all">${ic('book')}<b>Ganzen Stoff abfragen</b><small>Alle ${st.total} Aufgaben gemischt</small></a>` : ''}${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
+    <div class="quick">${c.kind === 'qa' && cardsOf(c.id).length ? `<a href="#stoff">${ic('speaker')}<b>Alles erklären lassen</b><small>${tourPos(c.id) ? 'Weiter, wo du warst' : `Vorgelesen, etwa ${tourMinutes(c.id)} Min.`}</small></a>` : ''}<a href="#mischen">${ic('grid')}<b>Alles mischen</b><small>Fächer wie in der Schule</small></a><a href="#upload">${ic('upload')}<b>Blatt hochladen</b><small>Foto, PDF oder Text</small></a><a href="#vokabeln">${ic('book')}<b>Vokabeln</b><small>${st.total} ${c.kind === 'qa' ? 'Aufgaben' : 'Wörter'}</small></a>${c.kind === 'qa' && st.total ? `<a href="#" data-go="all">${ic('book')}<b>Ganzen Stoff abfragen</b><small>Alle ${st.total} Aufgaben gemischt</small></a>` : ''}${cid === 'es' ? `<a href="#verben">${ic('abc')}<b>Verben &amp; Grammatik</b><small>Konjugieren üben</small></a>` : ''}</div>
   </section>
   </div><div class="col-b">
   <section class="block week-box">
