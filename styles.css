@@ -835,3 +835,16 @@ html[data-style=mono] .ptr.ready{background:var(--ink);color:var(--paper)}
 .tour-foot .btn{justify-content:center}.tour-foot .flip{display:inline-flex;transform:scaleX(-1)}
 .tour-ans{display:grid;gap:12px;transition:opacity .35s,transform .35s}.tour-think{display:none;margin:0;font-weight:700;color:var(--ink3)}
 .tour-card.hide .tour-ans{opacity:0;transform:translateY(6px)}.tour-card.hide .tour-think{display:block}
+/* Eigene Farbe pro Fach */
+html[data-course=ph]{--acc:#14b8b0;--acc-d:#0b7f79;--acc-ink:#1d1a26;--acc-soft:#d3f5f2}
+html[data-course=mu]{--acc:#ff7a33;--acc-d:#cc4f0e;--acc-ink:#1d1a26;--acc-soft:#ffe4d3}
+html[data-course=bw]{--acc:#55b947;--acc-d:#2f8326;--acc-ink:#1d1a26;--acc-soft:#e0f5d9}
+html[data-theme=dark][data-course=ph]{--acc-soft:#16383a}
+html[data-theme=dark][data-course=mu]{--acc-soft:#43291a}
+html[data-theme=dark][data-course=bw]{--acc-soft:#1f3a1c}
+/* Startseite: die Figuren behalten immer genug Platz (iPad), der Text darf schrumpfen */
+@media (min-width:900px){
+  .hero .hello{flex:1 1 auto;min-width:0}
+  .hero-stage{flex:0 0 clamp(280px,32vw,430px);width:auto;margin-right:0}
+}
+@media (min-width:900px){.hero .chips.courses{flex-wrap:wrap;overflow:visible}}
