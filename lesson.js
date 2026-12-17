@@ -530,7 +530,7 @@ const EX = {
     if (deckKind(it.deck) !== 'qa') rev = it.flip ? !toFl() : toFl();
     const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card; let sel = -1;
     const ask = rev ? 'b' : 'f', ans = rev ? 'f' : 'b';
-    const fresh = !qa && it.fresh, opts = shuffle([c, ...others(c, it.deck, ans, 3, fresh)]), a = opts.indexOf(c);
+    const fresh = !qa && it.fresh, own = qa && String(c.en || '').includes('|') ? c.en.split('|').map(t => ({ f: t.trim(), b: t.trim() })) : null, opts = shuffle([c, ...(own || others(c, it.deck, ans, 3, fresh))]), a = opts.indexOf(c);
     const peek = fresh ? `<button class="peek" id="peek" aria-expanded="false"><span class="peek-q">Antippen für die Übersetzung</span><span class="peek-a" hidden>${esc(c[ans])}</span></button>` : '';
     box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Was ist richtig?') : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`${fresh ? '<span class="new-badge">Neues Wort</span>' : ''}<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>${peek}`)}
       <div class="opts ${opts.every(o => o[ans].length < 26) ? 'two' : ''}">${opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o[ans])}</span></button>`).join('')}</div>`;
