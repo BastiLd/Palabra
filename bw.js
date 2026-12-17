@@ -55,8 +55,8 @@ export const BW = [
       ['KÖ Gastronomietechnik GmbH', 'Sachfirma', '', 'Hinweis auf den Gegenstand des Unternehmens.'],
       ['Red Bull GmbH', 'Fantasiefirma', '', 'Erfundener Name, bekannte Marke.'],
       ['Borealis AG', 'Fantasiefirma', '', 'Erfundener Name.'],
-      ['Leyrer + Graf Bau GmbH', 'gemischte Firma / Gemischte Firma', '', 'Namen (Person) und Bau (Sache).'],
-      ['Max Steindl Immobilien OG', 'gemischte Firma / Gemischte Firma', '', 'Name (Person) und Immobilien (Sache).'] ] },
+      ['Leyrer + Graf Bau GmbH', 'gemischte Firma', '', 'Namen (Person) und Bau (Sache).'],
+      ['Max Steindl Immobilien OG', 'gemischte Firma', '', 'Name (Person) und Immobilien (Sache).'] ] },
   { id: 'bw-fb', course: 'bw', group: G1, title: 'Firmenbuch', sub: 'Eintragung, Bestandteile, Einsicht', tag: 'Buch S. 34–35', mc: true,
     rule: 'Das Firmenbuch ist ein öffentliches EDV-Verzeichnis, in dem die wichtigsten Informationen über ein Unternehmen eingetragen sind. Es wird elektronisch von den Firmenbuchgerichten geführt. Eine Firma darf erst geführt werden, wenn sie im Firmenbuch eingetragen ist. Es besteht aus Hauptbuch und Urkundensammlung.',
     cards: [

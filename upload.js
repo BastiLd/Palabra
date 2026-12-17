@@ -211,7 +211,7 @@ export function vUpload(v, ctx) {
     const parts = new Array(jobs.length), stop = new AbortController(), bad = []; let next = 0, done = 0, fatal = null;
     my.signal.addEventListener('abort', () => stop.abort(), { once: true });
     const title = () => jobs.length > 1 ? `Ich lese Teil ${Math.min(done + 1, jobs.length)} von ${jobs.length} …` : single;
-    prog(title(), .25, jobs[0].thumb, 'Jetzt liest Claude. Gespeichert wird nur, was du danach bestätigst.' + (jobs.length > 3 ? ' Bei so viel Stoff dauert das ein paar Minuten.' : ''));
+    prog(title(), .25, jobs[0].thumb, 'Jetzt liest die KI. Gespeichert wird nur, was du danach bestätigst.' + (jobs.length > 3 ? ' Bei so viel Stoff dauert das ein paar Minuten.' : ''));
     const worker = async () => {
       while (next < jobs.length && !stop.signal.aborted) {
         const i = next++, j = jobs[i];

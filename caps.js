@@ -1,5 +1,6 @@
 // Brücke zu dem, was die Umgebung kann: KI fragen, über Geräte hinweg speichern, vorlesen, diktieren.
 // In der Claude-Ansicht kommt das über window.claude. Fehlt etwas (z. B. am eigenen Server), läuft die App ohne diese Funktion weiter.
+import { AI_PROXY, AI_KEY } from './config.js';
 export const has = { sample: null, images: null, db: null, tts: null, dictation: null }; // null = noch unbekannt
 const ns = {}, listeners = new Set();
 export const onCaps = fn => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -20,6 +21,10 @@ export const geminiKey = () => { try { return localStorage.getItem(KEYK) || ''; 
 export const geminiModel = () => { try { return localStorage.getItem(MODELK) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } };
 export let aiSource = '';   // 'claude', 'gemini' oder ''
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+// Gemeinsamer Zugang aus config.js: Zwischenserver (ohne Schlüssel im Browser) oder ein fest eingetragener Schlüssel
+const PROXY = String(AI_PROXY || '').trim().replace(/\/+$/, ''), SHARED_KEY = String(AI_KEY || '').trim();
+export const sharedAi = () => !!(PROXY || SHARED_KEY);
+export const usingShared = () => aiSource === 'gemini' && !geminiKey() && sharedAi();
 function gemini(key) {
   async function call(input, opts = {}, json = false) {
     const msgs = Array.isArray(input) ? input : [{ role: 'user', content: String(input) }];
@@ -31,8 +36,9 @@ function gemini(key) {
     }
     const gc = { thinkingConfig: { thinkingLevel: opts.modelTier === 'quick' ? 'low' : 'medium' } };
     if (json) gc.responseMimeType = 'application/json';
-    const model = geminiModel(), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const post = body => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: opts.signal });
+    // Ohne eigenen Schlüssel: über den Zwischenserver (der hängt den Schlüssel an) oder mit dem gemeinsamen Schlüssel
+    const viaProxy = !key && !!PROXY, k = key || SHARED_KEY, model = geminiModel(), url = `${viaProxy ? PROXY : 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const post = body => fetch(url, { method: 'POST', headers: viaProxy ? { 'content-type': 'application/json' } : { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body), signal: opts.signal });
     let r;
     try {
       r = await post({ contents, generationConfig: gc });
@@ -40,8 +46,9 @@ function gemini(key) {
     } catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; throw { code: 'network' }; }
     if (!r.ok) {
       let msg = ''; try { msg = (await r.json()).error.message || ''; } catch { }
-      if (r.status === 429) throw { code: 'rate_limited', reason: 'gemini' };
-      if (r.status === 401 || r.status === 403 || /api key/i.test(msg)) throw { code: 'bad_key' };
+      if (r.status === 429) throw { code: 'rate_limited', reason: key ? 'gemini' : 'shared' };
+      if (r.status === 401 || r.status === 403 || /api key/i.test(msg)) throw { code: 'bad_key', shared: !key };
+      if (r.status === 413) throw { code: 'prompt_too_large' };
       if (r.status === 404) throw { code: 'bad_model', msg };
       if (r.status === 400 && /token|too large|exceed/i.test(msg)) throw { code: 'prompt_too_large' };
       throw { code: 'upstream_error', msg };
@@ -63,7 +70,7 @@ export function setGeminiKey(key, model) {
   try { key ? localStorage.setItem(KEYK, key.trim()) : localStorage.removeItem(KEYK); } catch { }
   try { model && model.trim() && model.trim() !== DEFAULT_MODEL ? localStorage.setItem(MODELK, model.trim()) : localStorage.removeItem(MODELK); } catch { }
   if (aiSource === 'claude') return;
-  const s = key ? gemini(key.trim()) : null;
+  const s = key ? gemini(key.trim()) : sharedAi() ? gemini('') : null;
   ns.sample = s; ns.limits = s ? { images: { maxCount: 4 } } : null; has.sample = !!s; has.images = !!s; aiSource = s ? 'gemini' : '';
   P.sample = Promise.resolve(s);
   if (ns.web) { ns.dictation = ns.web.available() ? ns.web : null; has.dictation = !!ns.dictation; }
@@ -81,7 +88,7 @@ export function initCaps() {
   document.addEventListener('pointerdown', unlockSpeech, { once: true, passive: true });
   P.sample = use('sample').then(async s => {
     if (s) aiSource = 'claude';
-    else { const k = geminiKey(); if (k) { s = gemini(k); aiSource = 'gemini'; } }
+    else { const k = geminiKey(); if (k || sharedAi()) { s = gemini(k); aiSource = 'gemini'; } }
     ns.sample = s; has.sample = !!s; has.images = false;
     if (s) { try { const l = await s.limits(); ns.limits = l; has.images = !!(l && l.images); } catch { } }
     emit(); return s;
@@ -104,11 +111,12 @@ export async function imageLimits() { await P.sample; return (ns.limits && ns.li
 export function aiMsg(e) {
   const c = e && e.code;
   if (GONE.includes(c)) { has.sample = false; has.images = false; emit(); return 'Die KI ist noch nicht eingerichtet. Trag unter Profil deinen Gemini-Schlüssel ein.'; }
-  if (c === 'bad_key') return 'Google hat den Gemini-Schlüssel abgelehnt. Prüf ihn unter Profil.';
+  if (c === 'bad_key') return e.shared ? 'Der gemeinsame KI-Zugang wurde abgelehnt. Sag in der Klassengruppe Bescheid, oder trag im Profil einen eigenen Gemini-Schlüssel ein.' : 'Google hat den Gemini-Schlüssel abgelehnt. Prüf ihn unter Profil.';
   if (c === 'bad_model') return 'Dieses Gemini-Modell gibt es für deinen Schlüssel nicht. Stell unter Profil das Modell zurück.';
   if (c === 'network') return 'Keine Verbindung zur KI. Prüf dein Internet und probier es nochmal.';
   if (c === 'images_unavailable') { has.images = false; emit(); return 'Bilder können hier nicht an die KI geschickt werden. Füge den Text ein oder tippe die Wörter ab.'; }
   if (c === 'cancelled') return '';
+  if (c === 'rate_limited' && e.reason === 'shared') return 'Das gemeinsame KI-Kontingent ist gerade aufgebraucht. Probier es in ein paar Minuten nochmal, oder trag im Profil einen eigenen Gemini-Schlüssel ein.';
   if (c === 'rate_limited' && e.reason === 'gemini') return 'Dein Gemini-Kontingent ist gerade aufgebraucht. Warte eine Minute und probier es nochmal.';
   if (c === 'rate_limited') return e.reason === 'usage_limit' ? 'Dein Claude-Limit ist gerade erreicht. Probier es später nochmal.' : 'Gerade zu viele Anfragen. Warte kurz und probier es nochmal.';
   if (c === 'session_expired') return 'Bitte melde dich bei Claude neu an und probier es dann nochmal.';

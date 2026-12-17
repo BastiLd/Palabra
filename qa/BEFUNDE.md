@@ -1,0 +1,59 @@
+# Befundliste und Testplan
+
+Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status. Darunter steht, was bei jedem weiteren Durchlauf wieder geprüft wird und wie man ihn startet.
+
+## Gefunden und behoben
+
+| Nr. | Wo | Was war los | Behoben durch | Wird geprüft von |
+|---|---|---|---|---|
+| 1 | Lernpfad | Tipp auf einen Abschnitt warf die Seite um bis zu 2000 px weg („teleportiert“). Die alte Rechnung zählte die Scroll-Position doppelt. | Der angetippte Kopf bleibt genau unter dem Finger, auch wenn die Seite kürzer wird. | `scroll.js` |
+| 2 | Vokabeln | Einheit zuklappen konnte die Seite verschieben. | Gleiche Lösung wie im Lernpfad. | `scroll.js` |
+| 3 | Alle Seiten | Nach Speichern, Löschen, Ausblenden (Hausübung, Ziel, Einheit, Plan) sprang die Seite ganz nach oben. | Nur ein echter Seitenwechsel beginnt oben. Wird dieselbe Seite neu gezeichnet, bleibt man, wo man war. | `crawl.js` |
+| 4 | Untere Leiste | Tipp auf den Reiter, auf dem man schon ist, tat nichts. | Springt weich nach oben, wie in nativen Apps. | `gestures.js` |
+| 5 | Karteikarten | Senkrecht über die Karte wischen (scrollen) drehte die Karte um. | Nur ein echtes Antippen dreht um. Abgebrochene Gesten tun nichts. Gilt auch für die Probe-Karte im Onboarding. | `gestures.js` |
+| 6 | Runden | Jede Übung hängte ihre Klick-Handler an denselben Bereich, sie blieben die ganze Runde aktiv. Folgen: JS-Fehler bei Wortkacheln, Wörter bei „Finde die Paare“ doppelt vorgelesen, doppelte Töne. | Handler einer Übung werden entfernt, sobald die nächste beginnt. | `play.js` (JS-Fehler), alle Roboter-Läufe |
+| 7 | Runden | Am Handy lag „Nächste Lektion“ am Rundenende hinter der unteren Leiste. | Zahlen in einer Reihe, Figur kleiner, Knopf frei. | `play.js`, `others.js` (Knopf sichtbar und antippbar) |
+| 8 | Verben-Trainer | „nosotros / nosotras“ genau so getippt, wie es in der Tabelle steht, wurde als falsch gewertet. | Beide Formen zusammen zählen als richtig. | `others.js gram` (jede gezeigte Lösung wird eingetippt und muss stimmen) |
+| 9 | Physik, BW | Aufgaben wie „Kupfer“ oder „KÖ Gastronomietechnik GmbH“ standen ohne Frage da, vor allem in gemischten Runden. | Die Frage der Einheit („Leiter, Halbleiter oder Isolator?“) steht jetzt darüber. | `play.js`, Bildschirmfotos |
+| 10 | Fächer-Knöpfe | Der Klick-Handler erfasste auch die Seite selbst. Im Normalfall ohne Folgen, aber unsauber. | Nur echte Fächer-Knöpfe zählen. | `crawl.js` |
+| 11 | Startseite | Schnellzugriff-Kacheln standen unausgewogen (eine allein in der letzten Reihe). | Letzte Kachel über die ganze Breite. | Bildschirmfotos |
+| 12 | Spiele | Lange Wörter brachen mitten im Wort um („Arbeitsintegra tion“). | Silbentrennung in den schmalen Kacheln. | Bildschirmfotos |
+| 13 | Neue Nutzer | Roberts Hausübungen und sein Testdatum waren für alle voreingestellt. Einheiten hießen „Deine Notizen“ und „Meine Korrekturen“. | Start ohne Hausübungen und Ziele. Neutrale Namen („Sätze und Fehler“, „Typische Fehler“). | `onb.js` (hw 0, goals 0) |
+| 14 | Upload | Beim Lesen stand „Jetzt liest Claude“, obwohl Gemini liest. | „Jetzt liest die KI“. | `ai.js` |
+
+## Neu gebaut und getestet
+
+- Onboarding in 5 Schritten (Name, Fach, Probe-Karte, Tagesziel und Aussehen, Start). Test: `onb.js` auf 430x739, 360x640 und 1440x900.
+- Lektionen: erst zeigen, dann erkennen, hören und bauen, am Schluss nur zwei passende kurze Wörter schreiben. Pro Runde steigt eine Karte höchstens eine Stufe. Test: `play.js`.
+- KI für alle: `config.js` mit gemeinsamem Schlüssel oder Zwischenserver, eigener Schlüssel hat Vorrang. Test: `ai.js` (nachgestellte KI, Foto hochladen bis Speichern, Fehlermeldungen, Anruf).
+
+## Kein Fehler, aber gut zu wissen
+
+- Öffnet man den Lernpfad, fährt die Seite weich zur aktuellen Lektion. Das ist Absicht.
+- Thema im Verben-Trainer öffnen, Beispielblatt starten: neue Unterseite, beginnt oben. Absicht.
+- Der Verben-Trainer fragt Formen bewusst durch Tippen ab, mit „Erst lernen“ davor.
+
+## Hier nicht prüfbar (bitte am echten Gerät ansehen)
+
+- Echte Sprachausgabe und Mikrofon am iPhone (hier nur nachgestellt).
+- Echte Antworten von Gemini (hier nachgestellt, die Wege und Fehlermeldungen sind geprüft).
+- Das Laden von three.js und pdf.js vom CDN (im Test lokal umgeleitet) und die veröffentlichte Seite selbst.
+- Wischen vom Bildschirmrand (Zurück-Geste von Safari) und die installierte App vom Home-Bildschirm.
+
+## So wird wieder getestet
+
+Voraussetzung: Node mit Playwright (`NODE_PATH` zeigt darauf) und einmalig `mkdir -p qa/cdn && cd qa/cdn && npm init -y && npm i three@0.170.0 pdfjs-dist@4.10.38 --ignore-scripts`.
+
+`qa/run.sh` startet alles und schreibt `qa/logs/ERGEBNIS.txt`. Einzelne Teile:
+
+| Skript | Prüft |
+|---|---|
+| `screens.js` | Alle 10 Seiten in allen 7 Fächern, Handy und PC, auch Schwarz-Weiß und Dunkel: JS-Fehler, Überlauf, „undefined“ |
+| `data.js` | Jede Karte nimmt ihre eigene Lösung an (Tippen, Bauen, beide Richtungen) |
+| `onb.js` | Onboarding auf drei Bildschirmgrößen bis zur ersten Runde |
+| `play.js` | Roboter spielt Runden mit echten Klicks: `nodes` (Lektionen, Wiederholung, Test), `kinds` (kurz, lang, wiederholen, alles, andere Richtung, ohne Schreiben, ohne Hören, streng), `plan` (5-Tage-Plan) |
+| `gestures.js` | Echter Touch: Karten wischen und drehen, Blitz, Fenster herunterziehen, Herunterziehen zum Neuladen, seitlich wischen, untere Leiste |
+| `scroll.js` | Misst, ob ein angetippter Abschnitt im Lernpfad und in Vokabeln an seiner Stelle bleibt |
+| `crawl.js` | Tippt auf jeder Seite jeden Knopf und in jedem Fenster jeden Knopf an: JS-Fehler, Überlauf, Springen |
+| `ai.js` | KI-Wege mit nachgestelltem Gemini: Foto hochladen bis Speichern, Zwischenserver, Fehlermeldungen, eigener Schlüssel, ohne KI |
+| `others.js` | Alle 6 Spiele in allen Fächern bis zum Ende, Verben-Trainer komplett, Mischen, „Alles erklären“ |

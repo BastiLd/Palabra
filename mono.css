@@ -297,3 +297,16 @@ html[data-style=mono] .fig.zeit li::before{box-shadow:inset 0 0 0 1.5px var(--in
 html[data-style=mono] .fig.zeit b{font-weight:600}
 html[data-style=mono] .plan-box{background:none;border-radius:0;box-shadow:inset 0 0 0 1px var(--line2)}
 html[data-style=mono] .plan-box.off{box-shadow:none}
+
+/* Einführung */
+html[data-style=mono] .onb{background:var(--paper)}
+html[data-style=mono] .onb-dots i{border-radius:0;height:2px;width:14px}html[data-style=mono] .onb-dots i.on{width:34px;background:var(--ink)}
+html[data-style=mono] .onb-h{font-weight:600;letter-spacing:-.04em}
+html[data-style=mono] .onb-sub,html[data-style=mono] .onb-goal,html[data-style=mono] .onb-look,html[data-style=mono] .onb-how li,html[data-style=mono] .onb-tips li{background:none;box-shadow:inset 0 0 0 1px var(--line2)}
+html[data-style=mono] .onb-sub.on,html[data-style=mono] .onb-goal.on,html[data-style=mono] .onb-look.on{box-shadow:inset 0 0 0 2px var(--ink);background:var(--card2)}
+html[data-style=mono] .onb-blob{display:none}
+html[data-style=mono] .onb-tick{background:var(--ink);color:var(--paper);border-radius:2px}
+html[data-style=mono] .onb-sub b,html[data-style=mono] .onb-how b,html[data-style=mono] .onb-tips b,html[data-style=mono] .onb-goal span b,html[data-style=mono] .onb-goal>b,html[data-style=mono] .onb-look b{font-weight:500}
+html[data-style=mono] .onb-how li,html[data-style=mono] .onb-tips li{box-shadow:none;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0}
+html[data-style=mono] .onb-how,html[data-style=mono] .onb-tips{gap:0}
+html[data-style=mono] .onb-look.aq i{filter:grayscale(1) contrast(.9)}

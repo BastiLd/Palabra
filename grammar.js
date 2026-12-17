@@ -81,8 +81,12 @@ const clean = s => String(s || '').toLowerCase().replace(/[¿?¡!.,;:"„“”]
 const plain = s => clean(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 function check(input, it) {
   const a = clean(input); if (!a) return { ok: false };
-  if (it.a.some(x => clean(x) === a)) return { ok: true };
-  if (it.a.some(x => plain(x) === plain(input))) return S.prefs.strict ? { ok: false, note: 'Fast. Es fehlt nur ein Akzent.' } : { ok: true, note: 'Achte auf den Akzent: ' + it.show };
+  const acc = [...it.a, it.show].filter(Boolean);
+  if (acc.some(x => clean(x) === a)) return { ok: true };
+  // Wer beide Formen tippt, so wie sie in der Tabelle stehen („nosotros / nosotras“), hat auch recht
+  const parts = String(input).split(/\s*[\/,]\s*|\s+(?:o|y|oder|und)\s+/).filter(x => x.trim());
+  if (parts.length > 1 && parts.every(p => it.a.some(x => clean(x) === clean(p)))) return { ok: true };
+  if (acc.some(x => plain(x) === plain(input)) || (parts.length > 1 && parts.every(p => it.a.some(x => plain(x) === plain(p))))) return S.prefs.strict ? { ok: false, note: 'Fast. Es fehlt nur ein Akzent.' } : { ok: true, note: 'Achte auf den Akzent: ' + it.show };
   return { ok: false };
 }
 
