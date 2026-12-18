@@ -20,7 +20,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function fixedDeck(d, src) {
   const seen = {};
   return { id: d.id, course: d.course, group: d.group || '', title: d.title, sub: d.sub || '', tag: d.tag || (src === 'starter' ? 'Beispiel' : ''), kind: d.kind || null, ask: d.ask || '', rule: d.rule || '', sent: !!d.sent, mc: !!d.mc, fig: d.fig || '', src, fixed: true,
-    cards: d.cards.map(c => { let id = d.id + ':' + hash(c[0]); if (seen[id]) id += '-' + (seen[id]++); else seen[id] = 1; return { id, f: c[0], b: c[1], en: c[2] || '', ex: c[3] || '', exb: c[4] || '' }; }) };
+    // Umformulierte Fragen behalten ihren Lernstand: { was: 'alte Frage' } am Ende der Karte hält die alte Kennung
+    cards: d.cards.map(c => { const o = c.find(x => x && typeof x === 'object') || {}, str = x => typeof x === 'string' ? x : ''; let id = d.id + ':' + hash(o.was || c[0]); if (seen[id]) id += '-' + (seen[id]++); else seen[id] = 1; return { id, f: c[0], b: c[1], en: str(c[2]), ex: str(c[3]), exb: str(c[4]) }; }) };
 }
 const BASE = [...PACK.map(d => fixedDeck(d, 'pack')), ...ENGLISCH.map(d => fixedDeck(d, 'pack')), ...ENGLISCH_GRAMMATIK.map(d => fixedDeck(d, 'pack')), ...STARTER.filter(d => d.course !== 'es').map(d => fixedDeck(d, 'starter')), ...PHYSIK.map(d => fixedDeck(d, 'pack')), ...MUSIK.map(d => fixedDeck(d, 'pack')), ...BW.map(d => fixedDeck(d, 'pack'))];
 

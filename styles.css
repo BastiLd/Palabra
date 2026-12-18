@@ -944,3 +944,7 @@ body.onb-on .shell,body.onb-on .tabs{visibility:hidden}
 }
 /* Lange deutsche Wörter in schmalen Kacheln sauber mit Trennstrich umbrechen statt mitten im Wort */
 .m-tile:not(.f),.m-front.b{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word}
+
+/* Thema über der Frage in Fragen-Fächern */
+.say-b .q-topic{display:block}
+.rule-card p,.tour-rule{white-space:pre-line}

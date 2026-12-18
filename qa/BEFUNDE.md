@@ -23,6 +23,8 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 15 | Physik, Musik, BW, Deutsch, Mathe | In Wiederholungen, Tests und Plan-Runden mussten auch lange Antworten getippt werden („unsichtbare Linien zwischen + und − Pol“), im Plan jede Karte bis zu dreimal. | Getippt wird nur, was kurz ist (höchstens 4 Wörter), und erst am Schluss: im Plan 1, 2 oder 3 Antworten, im Test höchstens die Hälfte. Der Rest wird ausgewählt. | `play.js` (`kinds`, `plan`, Test-Knoten) |
 | 16 | BW | Antwort „gemischte Firma / Gemischte Firma“ stand doppelt in der Auswahl. | Einfach „gemischte Firma“ (Groß- und Kleinschreibung zählt beim Prüfen ohnehin nicht). | `data.js` |
 | 17 | Tests | Auch mit 30 % richtig stand am Ende „Test geschafft!“ mit Konfetti. | Unter der Hälfte heißt es „Test beendet“ mit dem ehrlichen Hinweis, den Test nach dem Wiederholen noch einmal zu machen. Ab 80 % „Test bestanden“. | Bildschirmfoto, `play.js` |
+| 18 | Englisch-Grammatik | Fragen ohne Zusammenhang: „Regel 1: Positiver Satz bekommt …“ mit sinnlosen Antworten („immer isn’t it“, „keinen Tag“) und einem Tipp zur anderen Regel. „Wie heißt die Verneinung?“ sagte nicht, wovon. Gemeldet von Robert am 18.12. | Alle 95 Fragen durchgesehen und neu formuliert: Thema in der Frage, ein englisches Beispiel, bei Lücken das Verb in Klammern, falsche Antworten sind typische Fehler, die Erklärung erklärt genau diese Frage. Question Tags lernt man jetzt an Beispielsätzen (It’s cold today, ___?). Regel-Karten stehen in Zeilen statt als Block. Der Lernstand bleibt (`{ was: … }` hält die alte Kennung). | `data.js`, `play.js en`, Bildschirmfotos |
+| 19 | Alle Fragen-Fächer | In gemischten Runden stand über einer Frage nur „Was ist richtig?“, ohne Hinweis auf das Thema. | Über jeder Frage steht jetzt die Einheit („Question Tags“, „used to“, „Ohmsches Gesetz“). Dazu ein paar Fragen in Musik und BW ergänzt („Welche Musik war in der Renaissance wichtig?“ statt „Welche Musik war wichtig?“, „im Video“ entfernt). | Bildschirmfotos, `play.js` |
 
 ## Neu gebaut und getestet
 
@@ -62,6 +64,14 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 - Echte Antworten von Gemini (hier nachgestellt, die Wege und Fehlermeldungen sind geprüft).
 - Das Laden von three.js und pdf.js vom CDN (im Test lokal umgeleitet) und die veröffentlichte Seite selbst.
 - Wischen vom Bildschirmrand (Zurück-Geste von Safari) und die installierte App vom Home-Bildschirm.
+
+## Regeln für neue Fragen
+
+- Jede Frage muss allein verständlich sein, auch in einer gemischten Runde: Thema nennen, bei Grammatik ein Beispielsatz, bei Lücken das Verb in Klammern.
+- Falsche Antworten sind typische Fehler (didn’t used to, amn’t I), keine sinnlosen Wörter.
+- Die Erklärung (4. Feld) erklärt genau diese Frage. Sie erscheint als zweiter Tipp und nach der Antwort.
+- Nur umformuliert? `{ was: 'alte Frage' }` ans Ende der Karte, dann bleibt der Lernstand.
+- Kein Bezug auf Dinge, die es in der App nicht gibt („im Video“, „auf dem Blatt“).
 
 ## So wird wieder getestet
 

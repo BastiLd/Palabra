@@ -435,6 +435,10 @@ export function vLesson(v, ctx) {
 // Manche Einheiten fragen mit ihrem Titel („Leiter, Halbleiter oder Isolator?“) und zeigen auf der Karte nur den Begriff („Kupfer“).
 // Dann gehört der Titel als Frage über die Aufgabe, sonst fehlt in gemischten Runden der Zusammenhang.
 export const ctxQ = (c, deck) => deck && deckKind(deck) === 'qa' && !deck.ask && /\?\s*$/.test(deck.title) && !/[?:=…]\s*$/.test(c.f) && !/___|\?/.test(c.f) ? deck.title : '';
+// Thema über jeder Frage in Fragen-Fächern („Question Tags“, „used to“): sagt, worum es geht, auch in gemischten Runden.
+// Entfällt, wenn die Überschrift schon die Frage der Einheit ist (ctxQ).
+const topicOf = (c, deck) => { const dk = (c.deck && deckById(c.deck)) || deck; return dk && deckKind(dk) === 'qa' && !ctxQ(c, dk) ? dk.title : ''; };
+const topicTag = (c, deck) => { const t = topicOf(c, deck); return t ? `<span class="label q-topic">${esc(t)}</span>` : ''; };
 /* ---------- Tipps ---------- */
 const initials = s => solution(s).split(' ').map(w => { const m = w.match(/[\p{L}\p{N}]/u); return m ? w.slice(0, w.indexOf(m[0]) + 1) + '…' : w; }).join(' ');
 const iniHint = s => { const ini = initials(s); return (/\s/.test(ini.trim()) ? 'Anfangsbuchstaben: ' : 'Anfangsbuchstabe: ') + ini; };
@@ -507,7 +511,7 @@ const EX = {
     function draw() {
       if (!rest.length) { api.done({ ok: true, skip: true, quiet: true }); return; }
       const deF = !qa && toFl();
-      const flSide = c => `<span class="label">${qa ? esc(ctxQ(c, (c.deck && deckById(c.deck)) || it.deck) || 'Aufgabe') : esc(LANGNAME[lang] || '')}</span><b class="${c.f.length > 26 ? 'long' : ''}">${esc(c.f)}</b>${qa ? '' : sayBtn(speakable(c.f), lang)}`;
+      const flSide = c => `<span class="label">${qa ? esc(ctxQ(c, (c.deck && deckById(c.deck)) || it.deck) || topicOf(c, it.deck) || 'Aufgabe') : esc(LANGNAME[lang] || '')}</span><b class="${c.f.length > 26 ? 'long' : ''}">${esc(c.f)}</b>${qa ? '' : sayBtn(speakable(c.f), lang)}`;
       const deSide = c => `<span class="label">${qa ? 'Lösung' : 'Deutsch'}</span><b class="${c.b.length > 26 ? 'long' : ''}">${esc(c.b)}</b>${qa && c.ex ? `<small>${esc(c.ex)}</small>` : ''}`;
       const extra = c => `${!qa && hintOf(c) ? `<small>Englisch: ${esc(hintOf(c))}</small>` : ''}${!qa && c.ex ? `<small class="exs">${esc(c.ex)}</small>` : ''}`;
       deck.innerHTML = rest.slice(0, 3).map((c, i) => `<div class="fcard" style="--i:${i}"><div class="fc-in"><div class="fc-face front">${deF ? deSide(c) : flSide(c)}<span class="flip-hint">Antippen zum Umdrehen</span></div><div class="fc-face back">${deF ? flSide(c) : deSide(c)}${extra(c)}</div></div><span class="stamp yes">Kann ich</span><span class="stamp no">Nochmal</span></div>`).reverse().join('');
@@ -546,7 +550,7 @@ const EX = {
     const ask = rev ? 'b' : 'f', ans = rev ? 'f' : 'b';
     const fresh = !qa && it.fresh, own = qa && String(c.en || '').includes('|') ? c.en.split('|').map(t => ({ f: t.trim(), b: t.trim() })) : null, opts = shuffle([c, ...(own || others(c, it.deck, ans, 3, fresh))]), a = opts.indexOf(c);
     const peek = fresh ? `<button class="peek" id="peek" aria-expanded="false"><span class="peek-q">Antippen für die Übersetzung</span><span class="peek-a" hidden>${esc(c[ans])}</span></button>` : '';
-    box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Was ist richtig?') : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`${fresh ? '<span class="new-badge">Neues Wort</span>' : ''}<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>${peek}`)}
+    box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Was ist richtig?') : rev ? `Wie heißt das auf ${LANGNAME[lang] || 'Spanisch'}?` : 'Was bedeutet das?'}</p>${coach(`${fresh ? '<span class="new-badge">Neues Wort</span>' : ''}${qa ? topicTag(c, it.deck) : ''}<div class="word ${c[ask].length > 22 ? 'long' : ''}">${!qa && !rev ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(c[ask])}</span></div>${peek}`)}
       <div class="opts ${opts.every(o => o[ans].length < 26) ? 'two' : ''}">${opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o[ans])}</span></button>`).join('')}</div>`;
     const pk = $('#peek', box); if (pk) pk.onclick = () => { const open = pk.getAttribute('aria-expanded') !== 'true'; pk.setAttribute('aria-expanded', String(open)); $('.peek-a', pk).hidden = !open; $('.peek-q', pk).hidden = open; sfx.flip(); if (open && rev) say(speakable(c.f), { lang, rate: S.prefs.rate }); };
     box.addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o || o.classList.contains('gone')) return; $$('.opt', box).forEach(x => x.classList.remove('sel')); o.classList.add('sel'); sel = +o.dataset.i; api.ready(true); });
@@ -608,7 +612,7 @@ const EX = {
   },
   type(box, api, it) {
     const qa = deckKind(it.deck) === 'qa', lang = course(it.deck.course).lang, c = it.card, de = !qa && !toFl(), q = qa || de ? c.f : c.b;
-    box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Schreib die Antwort') : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
+    box.innerHTML = `<p class="ex-title">${qa ? esc(ctxQ(c, it.deck) || 'Schreib die Antwort') : de ? 'Schreib es auf Deutsch' : `Schreib es auf ${LANGNAME[lang] || 'Spanisch'}`}</p>${coach(`${qa ? topicTag(c, it.deck) : ''}<div class="word ${q.length > 22 ? 'long' : ''}">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(q)}</span></div>`)}`;
     const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : it.deck.course === 'ph' ? 'ph' : 'de') : lang, 'Deine Antwort', false);
     if (it.deck.course === 'ma') inp.inputMode = 'text';
     box.insertAdjacentHTML('beforeend', cantBtn('write'));
