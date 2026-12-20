@@ -117,6 +117,12 @@ async function playSession(page, name, opts = {}) {
     // streng + flow aus
     await set(async () => { const m = await import('./store.js'); m.S.prefs.strict = true; m.S.prefs.flow = false; m.touch('prefs'); });
     await start({ kind: 'auto' }); await playSession(page, 'auto (streng, ohne flow)');
+  } else if (MODE === 'test2') {
+    // Test in 2 Tagen: jedes Wortpaket, Wiederholen, Probetest
+    const packs = await page.evaluate(async () => { const st = await import('./store.js'); const ids = ['t-familia', 't-aspecto', 't-caracter', 't-berufe', 't-orte', 't-gustar', 't-frage']; return ids.flatMap(id => { const cs = st.cardsOf('es').filter(c => c.deck === id), n = Math.max(1, Math.ceil(cs.length / 12)), per = Math.ceil(cs.length / n); return [...Array(n)].map((_, i) => ({ title: id + ' ' + (i + 1), ids: cs.slice(i * per, (i + 1) * per).map(c => c.id) })); }); });
+    for (const p of packs.slice(+(process.env.SKIP || 0))) { await start({ kind: 'pack', ids: p.ids, title: p.title }); await playSession(page, 'pack ' + p.title); }
+    await start({ kind: 'probe', decks: ['t-familia', 't-aspecto', 't-caracter', 't-berufe', 't-orte', 't-gustar', 't-frage'] }); await playSession(page, 'probetest');
+    for (const p of packs.slice(0, 3)) { await start({ kind: 'pack', ids: p.ids, title: p.title + ' (nochmal)' }); await playSession(page, 'pack nochmal ' + p.title); }
   } else if (MODE === 'plan') {
     for (const mode of ['kurz', 'mittel', 'lang']) {
       await set(async ([c, mode]) => { const m = await import('./lesson.js'); m.planStop(c); m.planStart(c, mode, 5); }, [COURSE, mode]);

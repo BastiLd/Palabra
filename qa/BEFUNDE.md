@@ -90,3 +90,9 @@ Voraussetzung: Node mit Playwright (`NODE_PATH` zeigt darauf) und einmalig `mkdi
 | `crawl.js` | Tippt auf jeder Seite jeden Knopf und in jedem Fenster jeden Knopf an: JS-Fehler, Überlauf, Springen |
 | `ai.js` | KI-Wege mit nachgestelltem Gemini: Foto hochladen bis Speichern, Zwischenserver, Fehlermeldungen, eigener Schlüssel, ohne KI |
 | `others.js` | Alle 6 Spiele in allen Fächern bis zum Ende, Verben-Trainer komplett, Mischen, „Alles erklären“ |
+
+## Test in 2 Tagen (20.12.2026)
+- Neu: Seite `#test` (test2.js), 7 Wort-Einheiten (spanisch-test.js), 5 neue Grammatik-Themen in grammar.js (basis, serestar, adj, frage, gus neu, poss mit eigenen Schritten).
+- `node qa/test2.js [mobile|desktop] [aquarell|mono]`: alle Erklärungen Schritt für Schritt, Haken nach dem Ende, Spickzettel, Wortpaket und Kreuz zurück. Ergebnis: mobil Farbe, mobil S/W, PC je 0 Auffälligkeiten, 0 JS-Fehler.
+- `node qa/play.js es test2`: alle 19 Wortpakete, Probetest und Wiederholung. 0 JS-Fehler. Behoben: „mayor“ kam doppelt mit anderer Bedeutung vor (jetzt „ser mayor“), „el bar“ an die alte Karte angeglichen.
+- Behoben nebenbei: Themen, die nur gelernt und nie abgefragt wurden, zeigten „0 %“ statt „gelernt“.

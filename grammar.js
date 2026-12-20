@@ -43,24 +43,291 @@ function poss(o, n) {
 const GUS = [['me', 'ich mag', 'yo'], ['te', 'du magst', 'tú'], ['le', 'er/sie mag', 'él/ella'], ['nos', 'wir mögen', 'nosotros'], ['os', 'ihr mögt', 'vosotros'], ['les', 'sie mögen', 'ellos']];
 const THINGS = [['la música', 'Musik', 0], ['las flores', 'Blumen', 1], ['correr', 'laufen (Verb)', 0], ['el fútbol', 'Fußball', 0], ['las tormentas', 'Gewitter', 1], ['viajar', 'reisen (Verb)', 0], ['los coches', 'Autos', 1], ['Madrid', 'Madrid', 0], ['la naturaleza', 'die Natur', 0], ['las sorpresas', 'Überraschungen', 1]];
 
+
+/* ---------- Für den Test: Personen, ser oder estar, Adjektive, gustar und Co., Fragewörter, Posesivos ---------- */
+// Jede Lektion hat: body (Erklärung zum Nachlesen, auch im Spickzettel), steps (Schritt für Schritt lernen), items (Abfrage)
+const xTab = (rows, head) => `<div class="x-tab"><table>${head ? `<thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const xBox = (t, html) => `<div class="x-box"><b>${t}</b><div>${html}</div></div>`;
+const xEx = list => `<ul class="x-ex">${list.map(([es, de]) => `<li><b>${es}</b><span>${de}</span></li>`).join('')}</ul>`;
+const P_ = (t, html, say = '') => ({ k: 'info', title: t, html, say });
+const K_ = (q, sub, a, opts, why, say = '') => ({ k: 'pick', q, sub, a, opts: shuffle([a, ...shuffle([...new Set(opts.filter(o => o && o !== a))]).slice(0, 3)]), why, say });
+const T_ = (q, sub, a, why, hint = true, say = '') => { const all = Array.isArray(a) ? a : [a]; return { k: 'type', q, sub, a: all, show: all[0], hint, why, say: say || '' }; };
+const toItem = s => ({ q: s.q, sub: s.sub, a: Array.isArray(s.a) ? s.a : [s.a], show: Array.isArray(s.a) ? s.a[0] : s.a, why: s.why, say: s.say || '' });
+
+// --- 1. Personen und Konjugieren ---
+const PERS = [['yo', 'ich', 0], ['tú', 'du', 1], ['él', 'er', 2], ['ella', 'sie (eine Frau)', 2], ['usted', 'Sie (höflich, eine Person)', 2], ['nosotros / nosotras', 'wir', 3], ['vosotros / vosotras', 'ihr', 4], ['ellos / ellas', 'sie (mehrere)', 5], ['ustedes', 'Sie (höflich, mehrere)', 5]];
+// Wer ist das? [Subjekt, Person 0–5, Pronomen, Erklärung]
+const SUBJ = [
+  ['Ana y yo', 3, 'nosotros', 'Ich bin dabei („y yo“), also wir. Bin ich ein Junge: nosotros (zwei Mädchen: nosotras).'],
+  ['mi hermano y yo', 3, 'nosotros', 'Ich bin dabei: wir, also nosotros.'],
+  ['mis amigos y yo', 3, 'nosotros', 'Ich bin dabei: wir, also nosotros.'],
+  ['tú y Pedro', 4, 'vosotros', '„Du“ ist dabei, ich nicht: ihr, also vosotros.'],
+  ['tú y tu hermana', 4, 'vosotros', '„Du“ ist dabei, ich nicht: ihr, also vosotros.'],
+  ['Marta y Lucía (du redest sie direkt an)', 4, 'vosotras', 'Ich rede mit ihnen und duze sie: ihr. Nur Frauen: vosotras.'],
+  ['mi madre', 2, 'ella', 'Eine Person, über die ich rede: ella (wie él).'],
+  ['mi padre', 2, 'él', 'Eine Person, über die ich rede: él.'],
+  ['el profesor', 2, 'él', 'Eine Person: él.'],
+  ['usted', 2, 'usted', 'usted (Sie, eine Person) hat die gleiche Verbform wie él.'],
+  ['ustedes', 5, 'ustedes', 'ustedes (Sie, mehrere) hat die gleiche Verbform wie ellos.'],
+  ['mis padres', 5, 'ellos', 'Mehrere Personen, über die ich rede: ellos.'],
+  ['mis abuelos', 5, 'ellos', 'Mehrere, Mann und Frau gemischt: ellos.'],
+  ['Carmen y Rosa', 5, 'ellas', 'Mehrere Frauen, über die ich rede: ellas.'],
+  ['Juan y María', 5, 'ellos', 'Gemischte Gruppe: immer die männliche Form, ellos.'],
+  ['mis primas', 5, 'ellas', 'Nur Frauen: ellas.'],
+  ['la gente', 2, 'ella', 'Achtung: la gente (die Leute) ist auf Spanisch Einzahl, wie „die Menge“. Verb in der él-Form.'],
+  ['mi familia', 2, 'ella', 'Achtung: la familia ist Einzahl. Verb in der él-Form: Mi familia es grande.'],
+];
+const VB = () => [...REG.slice(0, 8).map(([inf, de]) => [inf, de, reg(inf)]), ['ser', 'sein', IRR.ser.forms], ['estar', 'sein, sich befinden', IRR.estar.forms], ['tener', 'haben', IRR.tener.forms], ['vivir', 'wohnen', reg('vivir')], ['comer', 'essen', reg('comer')], ['hablar', 'sprechen', reg('hablar')]];
+const ENDS = '<div class="x-ends"><span><small>yo</small><b>-o</b></span><span><small>tú</small><b>-s</b></span><span><small>él/ella/Ud.</small><b>-a / -e</b></span><span><small>nosotros</small><b>-mos</b></span><span><small>vosotros</small><b>-is</b></span><span><small>ellos/Uds.</small><b>-n</b></span></div>';
+const basisBody = () => `<div class="card t-card"><h3 class="t-h">Die sechs Personen</h3>${xTab(PERS.map(([e, d]) => [e, d]))}
+  <p class="g-note">Jede Person hat ihre eigene Verbform. Darum lässt man das Pronomen meistens weg: <b>Hablo español.</b> = Ich spreche Spanisch.</p></div>
+  <div class="card t-card"><h3 class="t-h">-os oder -as?</h3><p class="g-note"><b>nosotras, vosotras, ellas</b> nur, wenn alle in der Gruppe Frauen sind. Ist auch nur ein Mann dabei, nimmt man <b>nosotros, vosotros, ellos</b>. Die Verbform ist bei beiden gleich.</p></div>
+  <div class="card t-card"><h3 class="t-h">tú, usted, vosotros, ustedes</h3>${xTab([['', 'eine Person', 'mehrere'], ['duzen', 'tú hablas', 'vosotros habláis'], ['siezen', 'usted habla', 'ustedes hablan']])}
+  <p class="g-note"><b>usted</b> und <b>ustedes</b> sind die höfliche Anrede (Sie). Im Verb zählen sie wie él und ellos. In Lateinamerika sagt man statt vosotros immer ustedes.</p></div>
+  <div class="card t-card"><h3 class="t-h">ustedes oder ellos/ellas?</h3><p class="g-note">Frag dich: <b>Rede ich MIT den Leuten oder ÜBER sie?</b><br><b>ustedes</b> = ich spreche die Leute direkt an (Sie, groß geschrieben).<br><b>ellos / ellas</b> = ich rede über andere (sie, klein geschrieben).<br>Das Verb ist gleich: ustedes hablan, ellos hablan.</p>
+  ${xEx([['¿Ustedes son de Madrid?', 'Sind Sie aus Madrid? (ich frage die Leute)'], ['Ellos son de Madrid.', 'Sie sind aus Madrid. (ich erzähle über sie)']])}</div>
+  <div class="card t-card"><h3 class="t-h">Konjugieren = Stamm + Endung</h3><p class="g-note">Endung weg (-ar, -er, -ir), neue Endung dran. Das Muster ist bei fast allen Verben gleich:</p>${ENDS}
+  <p class="g-note">-ar: o, as, a, amos, áis, an · -er: o, es, e, emos, éis, en · -ir: o, es, e, <b>imos</b>, <b>ís</b>, en</p></div>
+  <div class="card t-card"><h3 class="t-h">Wer ist das? Erst die Person finden</h3>${xTab([['Ana y yo', 'nosotros', 'hablamos'], ['tú y Pedro', 'vosotros', 'habláis'], ['mi madre', 'ella', 'habla'], ['Juan y María', 'ellos', 'hablan'], ['la gente, mi familia', 'Einzahl!', 'habla']])}</div>`;
+function basisSteps() {
+  const st = [];
+  st.push(P_('Die sechs Personen', `${xTab([['yo', 'ich'], ['tú', 'du'], ['él / ella / usted', 'er / sie / Sie']], ['Einzahl', ''])}${xTab([['nosotros/-as', 'wir'], ['vosotros/-as', 'ihr'], ['ellos / ellas / ustedes', 'sie / Sie']], ['Mehrzahl', ''])}<p class="t-txt">Im Spanischen gibt es für jede Person eine eigene Verbform. Darum lässt man yo, tú usw. meistens weg: <b>Hablo</b> = ich spreche.</p>`, 'yo, tú, él, ella, usted. nosotros, vosotros, ellos, ellas, ustedes'));
+  st.push(K_('ihr', 'auf Spanisch', 'vosotros', ['nosotros', 'ustedes', 'ellos'], 'ihr = vosotros.'));
+  st.push(K_('wir', 'auf Spanisch', 'nosotros', ['vosotros', 'ellos', 'usted'], 'wir = nosotros.'));
+  st.push(P_('-os oder -as?', `<p class="t-txt"><b>nosotras, vosotras, ellas</b> sagt man nur, wenn <b>alle</b> in der Gruppe Frauen sind.</p><p class="t-txt">Ist auch nur <b>ein</b> Mann dabei, nimmt man die männliche Form: <b>nosotros, vosotros, ellos</b>. Zehn Frauen und ein Mann sind also ellos.</p><p class="t-txt">Die Verbform ist bei beiden gleich: ellos hablan, ellas hablan.</p>`));
+  st.push(K_('Carmen y Rosa', 'Welches Pronomen?', 'ellas', ['ellos', 'nosotras', 'ustedes'], 'Nur Frauen, über die ich rede: ellas.'));
+  st.push(K_('Juan y María', 'Welches Pronomen?', 'ellos', ['ellas', 'vosotros', 'nosotros'], 'Gemischte Gruppe: immer männlich, ellos.'));
+  st.push(P_('tú oder usted?', `${xTab([['tú', 'du', 'Freunde, Familie, Mitschüler'], ['usted', 'Sie', 'Fremde, ältere Leute, im Beruf']])}<p class="t-txt"><b>usted</b> klingt wie „Sie“, aber das Verb steht in der él-Form: <b>usted habla</b> (wie él habla), nicht hablas.</p><p class="t-txt">Abgekürzt schreibt man <b>Ud.</b> oder <b>Vd.</b></p>`));
+  st.push(K_('usted · hablar', 'Sie sprechen (höflich)', 'habla', ['hablas', 'hablan', 'hablamos'], 'usted hat die Form von él: habla.', 'usted habla'));
+  st.push(P_('vosotros oder ustedes?', `${xTab([['', 'eine Person', 'mehrere'], ['duzen', 'tú', 'vosotros'], ['siezen', 'usted', 'ustedes']])}<p class="t-txt"><b>vosotros</b> = ihr, für mehrere Leute, die man duzt. Das sagt man nur in Spanien.</p><p class="t-txt"><b>ustedes</b> = Sie, für mehrere Leute, die man siezt. In Lateinamerika sagt man ustedes auch für „ihr“.</p><p class="t-txt">Verb: vosotros habl<b>áis</b>, ustedes habl<b>an</b>.</p>`, 'vosotros habláis. ustedes hablan'));
+  st.push(K_('Du sprichst zwei Freunde an: „Habt ihr Hunger?“', 'Wen nimmst du?', 'vosotros', ['ustedes', 'ellos', 'nosotros'], 'Mehrere Leute, die du duzt: vosotros.'));
+  st.push(K_('Du sprichst zwei Lehrer an: „Sind Sie aus Spanien?“', 'Wen nimmst du?', 'ustedes', ['vosotros', 'ellos', 'usted'], 'Mehrere Leute, die du siezt: ustedes.'));
+  st.push(P_('ustedes oder ellos?', `<p class="t-txt">Das ist die wichtigste Frage: <b>Rede ich MIT den Leuten oder ÜBER sie?</b></p>${xEx([['¿Ustedes son de Madrid?', 'Sind Sie aus Madrid? Ich rede MIT ihnen.'], ['Ellos son de Madrid.', 'Sie (die da) sind aus Madrid. Ich rede ÜBER sie.']])}<p class="t-txt">Im Deutschen hilft die Schreibung: <b>Sie</b> groß = ustedes, <b>sie</b> klein = ellos/ellas. Die Verbform ist dieselbe: son, hablan, tienen.</p>`));
+  st.push(K_('„Sie sind sehr nett.“ (du erzählst über deine Großeltern)', 'Welches Pronomen?', 'ellos', ['ustedes', 'vosotros', 'ellas'], 'Du redest ÜBER sie, gemischte Gruppe: ellos.'));
+  st.push(K_('„Wo wohnen Sie?“ (du fragst ein Ehepaar)', 'Welches Pronomen?', 'ustedes', ['ellos', 'vosotros', 'usted'], 'Du redest MIT ihnen und siezt: ustedes.'));
+  st.push(P_('Konjugieren = Stamm + Endung', `<p class="t-txt">Nimm die Endung weg (-ar, -er, -ir). Übrig bleibt der Stamm: habl-ar, com-er, viv-ir. Dann hängst du die Endung der Person an.</p>${ENDS}<p class="t-txt">Merke das Muster: <b>yo -o</b>, <b>tú -s</b>, <b>nosotros -mos</b>, <b>vosotros -is</b>, <b>ellos -n</b>. Bei -ar steht davor ein a, bei -er und -ir ein e.</p>`));
+  st.push(K_('tú · hablar', 'du sprichst', 'hablas', ['hablo', 'habla', 'hablan'], 'tú endet auf -s: hablas.', 'tú hablas'));
+  st.push(K_('nosotros · comer', 'wir essen', 'comemos', ['comamos', 'comen', 'comimos'], '-er: nosotros -emos.', 'nosotros comemos'));
+  st.push(K_('vosotros · vivir', 'ihr wohnt', 'vivís', ['vivéis', 'viváis', 'viven'], '-ir: vosotros -ís (mit Akzent).', 'vosotros vivís'));
+  st.push(P_('Erst die Person finden, dann die Form', `${xTab([['Ana y yo', 'nosotros', 'hablamos'], ['tú y Pedro', 'vosotros', 'habláis'], ['mi madre', 'ella', 'habla'], ['Juan y María', 'ellos', 'hablan'], ['usted', 'wie él', 'habla'], ['ustedes', 'wie ellos', 'hablan']])}<p class="t-txt"><b>Achtung:</b> la gente (die Leute) und la familia sind Einzahl: <b>La gente habla</b>, <b>Mi familia es grande</b>.</p>`));
+  shuffle(SUBJ).slice(0, 5).forEach(s => { const [inf, de, fs] = shuffle(VB())[0]; st.push(K_(`${s[0]} · ${inf}`, `Welche Form? (${de})`, fs[s[1]], [...new Set(fs)], `${s[3]} → ${fs[s[1]]}.`)); });
+  shuffle(SUBJ).slice(0, 6).forEach((s, i) => { const [inf, de, fs] = shuffle(VB())[0]; st.push(T_(`${s[0]} · ${inf}`, de, fs[s[1]], `${s[3]} → ${fs[s[1]]}.`, i < 3)); });
+  return st;
+}
+function basisItems() {
+  const out = [];
+  SUBJ.forEach(s => { const [inf, de, fs] = shuffle(VB())[0]; out.push({ q: `${s[0]} · ${inf}`, sub: de, a: [fs[s[1]]], show: fs[s[1]], why: `${s[3]} → ${fs[s[1]]}.`, say: fs[s[1]] }); });
+  return out;
+}
+
+// --- 2. ser oder estar ---
+// [Satz mit Lücke, Lösung, ser/estar, Grund, Übersetzung]
+const SE = [
+  ['Mi madre ___ profesora.', 'es', 'ser', 'Beruf → ser', 'Meine Mutter ist Lehrerin.'],
+  ['Mis primos ___ de México.', 'son', 'ser', 'Herkunft → ser', 'Meine Cousins sind aus Mexiko.'],
+  ['Mi hermano ___ alto y moreno.', 'es', 'ser', 'Aussehen → ser', 'Mein Bruder ist groß und dunkelhaarig.'],
+  ['Mis abuelos ___ muy cariñosos.', 'son', 'ser', 'Charakter → ser', 'Meine Großeltern sind sehr liebevoll.'],
+  ['Yo ___ Robert.', 'soy', 'ser', 'Name → ser', 'Ich bin Robert.'],
+  ['Vosotros ___ muy trabajadores.', 'sois', 'ser', 'Charakter → ser', 'Ihr seid sehr fleißig.'],
+  ['Ustedes ___ austriacos, ¿verdad?', 'son', 'ser', 'Nationalität → ser', 'Sie sind Österreicher, oder?'],
+  ['El libro ___ de mi hermana.', 'es', 'ser', 'Wem etwas gehört → ser', 'Das Buch gehört meiner Schwester.'],
+  ['La película ___ aburrida.', 'es', 'ser', 'Eigenschaft (langweilig) → ser', 'Der Film ist langweilig.'],
+  ['Hoy ___ lunes.', 'es', 'ser', 'Tag, Datum, Uhrzeit → ser', 'Heute ist Montag.'],
+  ['Nosotros ___ en Villach.', 'estamos', 'estar', 'Ort → estar', 'Wir sind in Villach.'],
+  ['¿Dónde ___ el hospital?', 'está', 'estar', 'Wo etwas ist → estar', 'Wo ist das Krankenhaus?'],
+  ['Hoy (yo) ___ muy cansado.', 'estoy', 'estar', 'Befinden (gerade müde) → estar', 'Heute bin ich sehr müde.'],
+  ['¿Cómo ___ (tú)?', 'estás', 'estar', 'Wie es jemandem geht → estar', 'Wie geht es dir?'],
+  ['Mi padre ___ enfermo.', 'está', 'estar', 'Zustand (krank) → estar', 'Mein Vater ist krank.'],
+  ['Mis tíos ___ casados.', 'están', 'estar', 'Familienstand → estar (casado, soltero, divorciado)', 'Mein Onkel und meine Tante sind verheiratet.'],
+  ['La sopa ___ fría.', 'está', 'estar', 'Zustand gerade (kalt geworden) → estar', 'Die Suppe ist kalt.'],
+  ['Mi hermana ___ nerviosa por el examen.', 'está', 'estar', 'Gefühl gerade → estar', 'Meine Schwester ist wegen der Prüfung nervös.'],
+  ['Mi abuelo ___ jubilado.', 'está', 'estar', 'estar jubilado (in Pension sein) → estar', 'Mein Opa ist in Pension.'],
+  ['Las chicas ___ en clase.', 'están', 'estar', 'Ort → estar', 'Die Mädchen sind im Unterricht.'],
+];
+const SE_OPTS = { ser: IRR.ser.forms, estar: IRR.estar.forms };
+const seBody = () => `<div class="card t-card"><h3 class="t-h">ser · was jemand IST</h3><p class="g-note">Dauerhaft, das Wesen, die „Etikette“ einer Person oder Sache.</p>${xTab([['Name', 'Soy Robert.'], ['Herkunft, Nationalität', 'Somos de Austria. Es español.'], ['Beruf', 'Mi madre es médica.'], ['Aussehen', 'Mi hermano es alto y rubio.'], ['Charakter', 'Mis abuelos son simpáticos.'], ['Besitz', 'El libro es de Ana.'], ['Tag, Datum, Uhrzeit', 'Hoy es lunes. Son las tres.']])}</div>
+  <div class="card t-card"><h3 class="t-h">estar · WO und WIE GEHT ES</h3><p class="g-note">Ort und Zustand im Moment.</p>${xTab([['Ort, Lage', 'Estoy en casa. Madrid está en España.'], ['Befinden', '¿Cómo estás? Estoy bien.'], ['Gefühl, Zustand gerade', 'Estoy cansado. Está nerviosa.'], ['Familienstand', 'Están casados. Está soltero.'], ['Pension, arbeitslos', 'Está jubilado. Está en paro.']])}</div>
+  <div class="card t-card"><h3 class="t-h">Gleiches Wort, andere Bedeutung</h3>${xTab([['ser aburrido', 'langweilig sein'], ['estar aburrido', 'sich langweilen'], ['ser listo', 'klug sein'], ['estar listo', 'fertig sein'], ['ser guapa', 'hübsch sein (immer)'], ['estar guapa', 'heute hübsch aussehen']])}
+  <p class="g-note">Merksatz: <b>Wie jemand IST → ser. Wo jemand ist und wie es ihm GEHT → estar.</b></p></div>`;
+function seSteps() {
+  const st = [], it = i => SE[i], pk = (i, sub) => { const [q, a, v, why, de] = it(i), o = v === 'ser' ? 'estar' : 'ser', p = SE_OPTS[v].indexOf(a), q2 = p === 2 ? 5 : 2; return K_(q, sub || de, a, [SE_OPTS[o][p], SE_OPTS[v][q2], SE_OPTS[o][q2]], why, q.replace('___', a)); };
+  st.push(P_('Zwei Verben für „sein“', `<p class="t-txt">Deutsch hat nur „sein“. Spanisch hat zwei: <b>ser</b> und <b>estar</b>. Beide sind unregelmäßig.</p>${xTab([['yo', 'soy', 'estoy'], ['tú', 'eres', 'estás'], ['él/ella/Ud.', 'es', 'está'], ['nosotros', 'somos', 'estamos'], ['vosotros', 'sois', 'estáis'], ['ellos/Uds.', 'son', 'están']], ['', 'ser', 'estar'])}`, 'soy, eres, es, somos, sois, son. estoy, estás, está, estamos, estáis, están'));
+  st.push(P_('ser: was jemand IST', `<p class="t-txt">ser beschreibt das Wesen, das was dauerhaft zu jemandem gehört:</p>${xTab([['Name', 'Soy Robert.'], ['Herkunft', 'Somos de Austria.'], ['Beruf', 'Mi madre es médica.'], ['Aussehen', 'Es alto y rubio.'], ['Charakter', 'Son simpáticos.'], ['Besitz', 'Es de Ana.'], ['Tag, Uhrzeit', 'Hoy es lunes.']])}`));
+  st.push(pk(0)); st.push(pk(2)); st.push(pk(3));
+  st.push(P_('estar: WO und WIE GEHT ES', `<p class="t-txt">estar sagt, wo jemand ist und wie es ihm gerade geht:</p>${xTab([['Ort', 'Estamos en Villach.'], ['Befinden', '¿Cómo estás? Estoy bien.'], ['Zustand gerade', 'Estoy cansado.'], ['Familienstand', 'Están casados.'], ['Pension', 'Está jubilado.']])}<p class="t-txt">Merksatz: <b>Wie jemand IST → ser. Wo er ist und wie es ihm GEHT → estar.</b></p>`));
+  st.push(pk(10)); st.push(pk(12)); st.push(pk(15));
+  st.push(P_('Gleiches Wort, andere Bedeutung', `${xTab([['Es aburrido.', 'Er ist langweilig.'], ['Está aburrido.', 'Er langweilt sich.'], ['Es lista.', 'Sie ist klug.'], ['Está lista.', 'Sie ist fertig.'], ['Es guapa.', 'Sie ist hübsch.'], ['Está guapa hoy.', 'Sie sieht heute hübsch aus.']])}<p class="t-txt">Im Test sind Beschreibungen von Personen (Aussehen, Charakter) fast immer <b>ser</b>.</p>`));
+  shuffle([1, 4, 5, 6, 7, 8, 9, 11, 13, 14, 16, 17, 18, 19]).slice(0, 5).forEach(i => st.push(pk(i)));
+  shuffle(SE.map((_, i) => i)).slice(0, 6).forEach((i, n) => { const [q, a, v, why, de] = it(i); st.push(T_(q, `${de} (${v})`, a, why, n < 3)); });
+  return st;
+}
+const seItems = () => SE.map(([q, a, v, why, de]) => ({ q, sub: de, a: [a], show: a, why, say: q.replace('___', a) }));
+
+// --- 3. Adjektive anpassen ---
+// [m Einzahl, f Einzahl, m Mehrzahl, f Mehrzahl, deutsch, Regel]
+const ADJ = [
+  ['alto', 'alta', 'altos', 'altas', 'groß', 'o'], ['simpático', 'simpática', 'simpáticos', 'simpáticas', 'nett', 'o'], ['rubio', 'rubia', 'rubios', 'rubias', 'blond', 'o'],
+  ['delgado', 'delgada', 'delgados', 'delgadas', 'schlank', 'o'], ['cariñoso', 'cariñosa', 'cariñosos', 'cariñosas', 'liebevoll', 'o'], ['tímido', 'tímida', 'tímidos', 'tímidas', 'schüchtern', 'o'],
+  ['inteligente', 'inteligente', 'inteligentes', 'inteligentes', 'intelligent', 'e'], ['amable', 'amable', 'amables', 'amables', 'freundlich', 'e'], ['alegre', 'alegre', 'alegres', 'alegres', 'fröhlich', 'e'],
+  ['joven', 'joven', 'jóvenes', 'jóvenes', 'jung', 'k'], ['azul', 'azul', 'azules', 'azules', 'blau', 'k'], ['marrón', 'marrón', 'marrones', 'marrones', 'braun', 'k'], ['feliz', 'feliz', 'felices', 'felices', 'glücklich', 'k'],
+  ['optimista', 'optimista', 'optimistas', 'optimistas', 'optimistisch', 'ista'],
+  ['trabajador', 'trabajadora', 'trabajadores', 'trabajadoras', 'fleißig', 'or'], ['hablador', 'habladora', 'habladores', 'habladoras', 'gesprächig', 'or'],
+  ['español', 'española', 'españoles', 'españolas', 'spanisch', 'nat'], ['alemán', 'alemana', 'alemanes', 'alemanas', 'deutsch', 'nat'],
+];
+const ADJ_R = { o: 'Endet auf -o: -o, -a, -os, -as.', e: 'Endet auf -e: gleich für männlich und weiblich, Mehrzahl + s.', k: 'Endet auf Konsonant: gleich für männlich und weiblich, Mehrzahl + es (z wird c, Akzent kann wandern: joven → jóvenes, marrón → marrones).', ista: 'Endet auf -ista: gleich für männlich und weiblich, Mehrzahl + s.', or: 'Endet auf -or: weiblich + a, Mehrzahl -ores / -oras.', nat: 'Nationalität: weiblich + a (Akzent fällt weg), Mehrzahl + es / + as.' };
+// [Nomen, Geschlecht, Zahl, deutsch]
+const ANOUN = [['mi madre', 'f', 's', 'meine Mutter'], ['mi padre', 'm', 's', 'mein Vater'], ['mis hermanas', 'f', 'p', 'meine Schwestern'], ['mis primos', 'm', 'p', 'meine Cousins'], ['la profesora', 'f', 's', 'die Lehrerin'], ['los abuelos', 'm', 'p', 'die Großeltern'], ['mi tía', 'f', 's', 'meine Tante'], ['las chicas', 'f', 'p', 'die Mädchen'], ['Ana y Pedro', 'm', 'p', 'Ana und Pedro']];
+const aForm = (a, g, n) => a[(g === 'f' ? 1 : 0) + (n === 'p' ? 2 : 0)];
+const verbSer = n => n === 'p' ? 'son' : 'es';
+const adjBody = () => `<div class="card t-card"><h3 class="t-h">Das Adjektiv passt sich an</h3><p class="g-note">Ein Adjektiv richtet sich nach dem Nomen: <b>männlich oder weiblich</b> und <b>Einzahl oder Mehrzahl</b>. Es steht meistens nach dem Nomen: un chico <b>alto</b>, una chica <b>alta</b>.</p>
+  ${xTab([['-o', 'alto, alta, altos, altas'], ['-e', 'inteligente, inteligentes'], ['Konsonant', 'azul, azules · joven, jóvenes · feliz, felices'], ['-ista', 'optimista, optimistas'], ['-or', 'trabajador, trabajadora, trabajadores, trabajadoras'], ['Nationalität', 'español, española · alemán, alemana, alemanes']], ['Endung', 'Formen'])}
+  <p class="g-note"><b>Gemischte Gruppe</b> (Männer und Frauen): immer männliche Mehrzahl. Ana y Pedro son altos.</p>
+  <p class="g-note">Auch nach ser und bei den Haaren und Augen: Mis hermanas son rubi<b>as</b>. Tiene los ojos azul<b>es</b>.</p></div>`;
+function adjSteps() {
+  const st = [], pk = (a, nn) => { const f = aForm(a, nn[1], nn[2]); return K_(`${nn[0]} ${verbSer(nn[2])} ___`, `${a[0]} · ${a[4]}`, f, [a[0], a[1], a[2], a[3]], ADJ_R[a[5]], `${nn[0]} ${verbSer(nn[2])} ${f}`); };
+  const by = r => ADJ.filter(a => a[5] === r), N = k => ANOUN[k];
+  st.push(P_('Das Adjektiv passt sich an', `<p class="t-txt">Im Deutschen sagt man „Er ist groß“ und „Sie ist groß“. Im Spanischen ändert sich das Adjektiv mit:</p>${xEx([['Mi padre es alto.', 'Mein Vater ist groß.'], ['Mi madre es alta.', 'Meine Mutter ist groß.'], ['Mis primos son altos.', 'Meine Cousins sind groß.'], ['Mis hermanas son altas.', 'Meine Schwestern sind groß.']])}<p class="t-txt">Zwei Fragen: <b>männlich oder weiblich?</b> und <b>eins oder mehrere?</b></p>`));
+  st.push(P_('Endung -o: vier Formen', `${xTab([['', 'Einzahl', 'Mehrzahl'], ['männlich', 'simpático', 'simpáticos'], ['weiblich', 'simpática', 'simpáticas']])}<p class="t-txt">Die meisten Adjektive enden auf -o. Weiblich wird -a, Mehrzahl hängt -s an.</p>`));
+  shuffle(by('o')).slice(0, 3).forEach((a, i) => st.push(pk(a, N([0, 2, 3][i]))));
+  st.push(P_('Endung -e, -ista oder Konsonant: nur zwei Formen', `${xTab([['-e', 'inteligente → inteligentes'], ['-ista', 'optimista → optimistas'], ['Konsonant', 'azul → azules, joven → jóvenes'], ['-z', 'feliz → felices']])}<p class="t-txt">Männlich und weiblich sind gleich. Nur die Mehrzahl ändert sich: nach Vokal <b>+s</b>, nach Konsonant <b>+es</b>.</p>`));
+  [by('e')[0], by('k')[0], by('k')[1]].forEach((a, i) => st.push(pk(a, N([4, 5, 7][i]))));
+  st.push(P_('Aufpassen: -or und Nationalitäten', `${xTab([['trabajador', 'trabajadora', 'trabajadores', 'trabajadoras'], ['español', 'española', 'españoles', 'españolas'], ['alemán', 'alemana', 'alemanes', 'alemanas']], ['m', 'f', 'm Mz.', 'f Mz.'])}<p class="t-txt">Diese bekommen trotz Konsonant ein <b>-a</b> für weiblich. Bei alemán fällt der Akzent dann weg.</p>`));
+  st.push(pk(by('or')[0], N(0))); st.push(pk(by('nat')[0], N(2)));
+  st.push(P_('Gemischte Gruppe', `<p class="t-txt">Sind Männer und Frauen zusammen, nimmt man <b>immer die männliche Mehrzahl</b>.</p>${xEx([['Ana y Pedro son simpáticos.', 'Ana und Pedro sind nett.'], ['Mis padres son altos.', 'Meine Eltern sind groß.']])}`));
+  st.push(pk(by('o')[1], N(8)));
+  shuffle(ADJ).slice(0, 6).forEach((a, i) => { const nn = shuffle(ANOUN)[0], f = aForm(a, nn[1], nn[2]); st.push(T_(`${nn[0]} ${verbSer(nn[2])} ___`, `${a[0]} · ${a[4]}`, f, ADJ_R[a[5]], i < 3, `${nn[0]} ${verbSer(nn[2])} ${f}`)); });
+  return st;
+}
+const adjItems = () => shuffle(ADJ).map(a => { const nn = shuffle(ANOUN)[0], f = aForm(a, nn[1], nn[2]); return { q: `${nn[0]} ${verbSer(nn[2])} ___`, sub: `${a[0]} · ${a[4]}`, a: [f], show: f, why: ADJ_R[a[5]], say: `${nn[0]} ${verbSer(nn[2])} ${f}` }; });
+
+// --- 4. gustar, encantar, interesar, parecer ---
+const GV = { gustar: ['gusta', 'gustan', 'mögen'], encantar: ['encanta', 'encantan', 'lieben'], interesar: ['interesa', 'interesan', 'interessieren'] };
+const GWHO = [['a mí', 'me', 'ich'], ['a ti', 'te', 'du'], ['a él / a ella / a usted', 'le', 'er / sie / Sie'], ['a nosotros', 'nos', 'wir'], ['a vosotros', 'os', 'ihr'], ['a ellos / a ellas / a ustedes', 'les', 'sie / Sie']];
+const GWHO_X = [['(a mí)', 'me'], ['(a ti)', 'te'], ['A Ana', 'le'], ['A mi padre', 'le'], ['(a nosotros)', 'nos'], ['(a vosotros)', 'os'], ['A mis abuelos', 'les'], ['A mis primas', 'les']];
+const GTH = [['la música', 0], ['los perros', 1], ['bailar', 0], ['el fútbol', 0], ['las películas de terror', 1], ['viajar', 0], ['la historia', 0], ['los idiomas', 1], ['el chocolate', 0], ['las matemáticas', 1]];
+const gusBody = () => `<div class="card t-card"><h3 class="t-h">So funktioniert gustar</h3><p class="g-note">Wörtlich: „mir <b>gefällt</b> etwas“. Die Sache ist das Subjekt, darum richtet sich das Verb nach der <b>Sache</b>, nicht nach der Person.</p>
+  ${xTab([['eine Sache oder ein Verb', 'me gusta la música · me gusta bailar'], ['mehrere Sachen', 'me gustan los perros']])}
+  ${xTab(GWHO.map(([a, p, d]) => [a, `<b>${p}</b> gusta(n)`, d]))}
+  <p class="g-note">Mit Namen: <b>A Ana le gusta</b> el fútbol. <b>A mis padres les gustan</b> los perros. „a mí“ betont nur, <b>me</b> muss trotzdem stehen.</p></div>
+  <div class="card t-card"><h3 class="t-h">encantar und interesar gehen genauso</h3>${xTab([['me encanta(n)', 'ich liebe (sehr stark, nie „mucho“ dazu)'], ['me interesa(n)', 'mich interessiert / interessieren'], ['me gusta(n)', 'ich mag']])}
+  <p class="g-note">Skala: no me gusta nada · no me gusta · me gusta · me gusta mucho · me encanta</p></div>
+  <div class="card t-card"><h3 class="t-h">parecer = finden, halten von</h3>${xEx([['¿Qué te parece el libro?', 'Wie findest du das Buch?'], ['Me parece interesante.', 'Ich finde es interessant.'], ['Tus amigos me parecen simpáticos.', 'Ich finde deine Freunde nett.']])}
+  <p class="g-note">Eine Sache: <b>parece</b>, mehrere: <b>parecen</b>. Das Adjektiv passt sich an die Sache an.</p></div>
+  <div class="card t-card"><h3 class="t-h">Antworten: también und tampoco</h3>${xTab([['Me gusta.', 'A mí también. (ich auch)', 'A mí no. (ich nicht)'], ['No me gusta.', 'A mí tampoco. (ich auch nicht)', 'A mí sí. (ich schon)']])}</div>`;
+function gusQ(verb) { const [w, p] = shuffle(GWHO_X)[0], [th, pl] = shuffle(GTH)[0], f = `${p} ${GV[verb][pl]}`; return { q: `${w} ___ ${th}`, sub: `${verb}${pl ? ' · mehrere Sachen' : ''}`, a: f, why: `${p}, weil ${w.replace(/[()]/g, '')}; ${GV[verb][pl]}, weil ${pl ? 'mehrere Sachen' : 'eine Sache'}.`, say: `${w.replace(/[()]/g, '')} ${f} ${th}` }; }
+const PAR = [['(a mí) El libro ___ interesante.', 'me parece', 'Eine Sache (el libro): parece.'], ['(a mí) Tus padres ___ simpáticos.', 'me parecen', 'Mehrere (tus padres): parecen.'], ['¿Qué ___ la película? (a ti)', 'te parece', 'a ti → te, eine Sache → parece.'], ['A Ana las clases ___ aburridas.', 'le parecen', 'A Ana → le, mehrere → parecen.']];
+const TT = [['Me gusta el fútbol. (Du auch.)', 'a mí también', 'Zustimmung zu einem positiven Satz: también.'], ['No me gusta el café. (Du auch nicht.)', 'a mí tampoco', 'Zustimmung zu einem verneinten Satz: tampoco.'], ['No me gusta bailar. (Du schon.)', 'a mí sí', 'Widerspruch zu einem verneinten Satz: a mí sí.'], ['Me encantan los perros. (Du nicht.)', 'a mí no', 'Widerspruch zu einem positiven Satz: a mí no.']];
+function gusSteps() {
+  const st = [], one = v => { const x = gusQ(v); return K_(x.q, x.sub, x.a, ['me', 'te', 'le', 'nos', 'les'].flatMap(p => [`${p} ${GV[v][0]}`, `${p} ${GV[v][1]}`]).filter(o => o.split(' ')[0] === x.a.split(' ')[0] || o.split(' ')[1] === x.a.split(' ')[1]), x.why, x.say); };
+  st.push(P_('So funktioniert gustar', `<p class="t-txt">„Me gusta la música“ heißt wörtlich: <b>Mir gefällt die Musik.</b> Die Musik ist das Subjekt. Darum richtet sich das Verb nach der Sache:</p>${xEx([['Me gusta la música.', 'eine Sache → gusta'], ['Me gusta bailar.', 'ein Verb → gusta'], ['Me gustan los perros.', 'mehrere Sachen → gustan']])}`));
+  st.push(K_('(a mí) ___ los perros', 'gustar', 'me gustan', ['me gusta', 'me gusto', 'mi gustan'], 'los perros sind mehrere → gustan.', 'me gustan los perros'));
+  st.push(K_('(a mí) ___ bailar', 'gustar', 'me gusta', ['me gustan', 'me gusto', 'yo gusta'], 'Ein Verb → immer gusta.', 'me gusta bailar'));
+  st.push(P_('Wem gefällt es?', `${xTab(GWHO.map(([a, p, d]) => [a, `<b>${p}</b> gusta(n)`, d]))}<p class="t-txt">Bei einem Namen steht <b>a</b> davor, und das kleine Wort trotzdem: <b>A Ana le gusta</b> el fútbol. <b>A mis padres les gustan</b> los perros.</p>`, 'me gusta, te gusta, le gusta, nos gusta, os gusta, les gusta'));
+  st.push(K_('A mis abuelos ___ viajar', 'gustar', 'les gusta', ['le gusta', 'les gustan', 'nos gusta'], 'mis abuelos → les; viajar ist ein Verb → gusta.', 'a mis abuelos les gusta viajar'));
+  st.push(K_('A Ana ___ las flores', 'gustar', 'le gustan', ['les gustan', 'le gusta', 'la gustan'], 'Ana (eine Person) → le; las flores (mehrere) → gustan.', 'a Ana le gustan las flores'));
+  st.push(P_('encantar und interesar: genau gleich', `${xEx([['Me encanta el chocolate.', 'Ich liebe Schokolade.'], ['Nos encantan las películas.', 'Wir lieben Filme.'], ['Me interesa la historia.', 'Mich interessiert Geschichte.'], ['¿Te interesan los idiomas?', 'Interessieren dich Sprachen?']])}<p class="t-txt">Achtung: <b>me encanta</b> ist schon das Stärkste. Nie „me encanta mucho“ sagen.</p><p class="t-txt">no me gusta nada · no me gusta · me gusta · me gusta mucho · me encanta</p>`));
+  st.push(one('encantar')); st.push(one('interesar'));
+  st.push(P_('parecer: wie findest du …?', `${xEx([['¿Qué te parece el libro?', 'Wie findest du das Buch?'], ['Me parece interesante.', 'Ich finde es interessant.'], ['Tus padres me parecen simpáticos.', 'Ich finde deine Eltern nett.']])}<p class="t-txt">Auch hier zählt die Sache: eine → <b>parece</b>, mehrere → <b>parecen</b>. Und das Adjektiv passt sich an.</p>`));
+  PAR.slice(0, 2).forEach(([q, a, why]) => st.push(K_(q, 'parecer', a, ['me parece', 'me parecen', 'me parezco', 'te parece'], why)));
+  st.push(P_('Antworten: también und tampoco', `${xTab([['Me gusta.', 'A mí también.', 'A mí no.'], ['No me gusta.', 'A mí tampoco.', 'A mí sí.']], ['Satz', 'gleiche Meinung', 'andere Meinung'])}<p class="t-txt"><b>también</b> = auch (nach einem Ja-Satz), <b>tampoco</b> = auch nicht (nach einem Nein-Satz).</p>`));
+  TT.slice(0, 2).forEach(([q, a, why]) => st.push(K_(q, 'Antwort', a, TT.map(t => t[1]), why)));
+  [gusQ('gustar'), gusQ('gustar'), gusQ('encantar'), gusQ('interesar')].forEach((x, i) => st.push(T_(x.q, x.sub, x.a, x.why, i < 2, x.say)));
+  st.push(T_(PAR[2][0], 'parecer', PAR[2][1], PAR[2][2], false));
+  return st;
+}
+const gusItems = () => [...['gustar', 'gustar', 'gustar', 'encantar', 'encantar', 'interesar', 'interesar'].map(v => { const x = gusQ(v); return { q: x.q, sub: x.sub, a: [x.a], show: x.a, why: x.why, say: x.say }; }), ...PAR.map(([q, a, why]) => ({ q, sub: 'parecer', a: [a], show: a, why })), ...TT.map(([q, a, why]) => ({ q, sub: 'Antwort', a: [a, a.replace('a mí', 'a mi')], show: a, why }))];
+
+// --- 5. Fragewörter ---
+const FW = [['¿qué?', 'was? welche/r/s?'], ['¿quién?', 'wer? (eine Person)'], ['¿quiénes?', 'wer? (mehrere)'], ['¿dónde?', 'wo?'], ['¿de dónde?', 'woher?'], ['¿adónde?', 'wohin?'], ['¿cuándo?', 'wann?'], ['¿cómo?', 'wie?'], ['¿cuánto/-a?', 'wie viel?'], ['¿cuántos/-as?', 'wie viele?'], ['¿cuál? / ¿cuáles?', 'welche/r/s? (Auswahl)'], ['¿por qué?', 'warum?'], ['¿para qué?', 'wozu?'], ['¿a qué hora?', 'um wie viel Uhr?'], ['¿con quién?', 'mit wem?'], ['¿de quién?', 'wem gehört? wessen?']];
+// [Frage mit Lücke, Lösung, deutsch, Grund]
+const FQ = [
+  ['¿___ hermanos tienes?', 'cuántos', 'Wie viele Geschwister hast du?', 'hermanos ist männlich, Mehrzahl → cuántos.'],
+  ['¿___ hermanas tienes?', 'cuántas', 'Wie viele Schwestern hast du?', 'hermanas ist weiblich, Mehrzahl → cuántas.'],
+  ['¿___ cuesta el libro?', 'cuánto', 'Wie viel kostet das Buch?', 'Preis → cuánto.'],
+  ['¿___ eres?', 'de dónde', 'Woher kommst du?', 'Herkunft: ser de → ¿de dónde?'],
+  ['¿___ vives?', 'dónde', 'Wo wohnst du?', 'Ort → ¿dónde?'],
+  ['¿___ vas?', 'adónde', 'Wohin gehst du?', 'Richtung (ir) → ¿adónde?'],
+  ['¿___ es tu número de teléfono?', 'cuál', 'Wie ist deine Telefonnummer?', 'Bei ser + Nomen (Nummer, Adresse, Name) nimmt man cuál, nicht qué.'],
+  ['¿___ son tus colores favoritos?', 'cuáles', 'Welche sind deine Lieblingsfarben?', 'Mehrzahl → cuáles.'],
+  ['¿___ son ellos?', 'quiénes', 'Wer sind sie?', 'Mehrere Personen → quiénes.'],
+  ['¿___ es tu profesora?', 'quién', 'Wer ist deine Lehrerin?', 'Eine Person → quién.'],
+  ['¿___ estudias español? Porque me gusta.', 'por qué', 'Warum lernst du Spanisch? Weil es mir gefällt.', 'warum = por qué (getrennt, Akzent). weil = porque (zusammen).'],
+  ['¿___ te llamas?', 'cómo', 'Wie heißt du?', 'wie → cómo.'],
+  ['¿___ es tu cumpleaños?', 'cuándo', 'Wann ist dein Geburtstag?', 'wann → cuándo.'],
+  ['¿___ haces? Soy estudiante.', 'qué', 'Was machst du? Ich bin Schüler.', 'was → qué.'],
+  ['¿___ vives? Con mis padres.', 'con quién', 'Mit wem wohnst du? Mit meinen Eltern.', 'Präposition kommt vor das Fragewort: con quién.'],
+  ['¿___ empieza la clase?', 'a qué hora', 'Um wie viel Uhr beginnt der Unterricht?', 'Uhrzeit → a qué hora.'],
+  ['¿___ es el coche? Es de mi tío.', 'de quién', 'Wem gehört das Auto? Meinem Onkel.', 'Besitz → de quién.'],
+  ['¿___ es tu hermano? Es alto y simpático.', 'cómo', 'Wie ist dein Bruder? Groß und nett.', 'Beschreibung (Aussehen, Charakter) → cómo.'],
+];
+const FW_ALL = ['qué', 'quién', 'quiénes', 'dónde', 'de dónde', 'adónde', 'cuándo', 'cómo', 'cuánto', 'cuánta', 'cuántos', 'cuántas', 'cuál', 'cuáles', 'por qué', 'a qué hora', 'con quién', 'de quién'];
+const fwBody = () => `<div class="card t-card"><h3 class="t-h">Die Fragewörter</h3>${xTab(FW)}<p class="g-note">Alle Fragewörter haben einen <b>Akzent</b>. Vorne steht <b>¿</b>, hinten <b>?</b>.</p></div>
+  <div class="card t-card"><h3 class="t-h">Die Fallen</h3>${xTab([['quién / quiénes', 'eine Person oder mehrere: ¿Quiénes son?'], ['cuánto / cuánta / cuántos / cuántas', 'passt sich an: ¿Cuántas hermanas tienes?'], ['qué oder cuál', 'qué + Nomen: ¿Qué libro? · cuál + es: ¿Cuál es tu número?'], ['dónde / adónde / de dónde', 'wo / wohin (ir) / woher (ser de)'], ['por qué / porque', 'warum? (getrennt, Akzent) / weil (zusammen)'], ['Präposition vorne', '¿Con quién? ¿De quién? ¿A qué hora?']])}</div>`;
+function fwSteps() {
+  const st = [], pk = i => { const [q, a, de, why] = FQ[i]; return K_(q, de, a, shuffle(FW_ALL.filter(x => x !== a)).slice(0, 2).concat(FW_ALL.filter(x => x !== a && (x.startsWith(a.slice(0, 3)) || a.includes(x)))), why); };
+  st.push(P_('Die Fragewörter', `${xTab(FW.slice(0, 8))}<p class="t-txt">Alle haben einen <b>Akzent</b>, und die Frage beginnt mit <b>¿</b>.</p>`));
+  [11, 4, 12, 13].forEach(i => st.push(pk(i)));
+  st.push(P_('quién oder quiénes?', `${xEx([['¿Quién es?', 'Wer ist das? (eine Person)'], ['¿Quiénes son?', 'Wer sind die? (mehrere)']])}`));
+  st.push(pk(8));
+  st.push(P_('cuánto passt sich an', `${xTab([['¿Cuánto cuesta?', 'wie viel (Geld, unbestimmt)'], ['¿Cuánta agua?', 'weiblich, Einzahl'], ['¿Cuántos hermanos?', 'männlich, Mehrzahl'], ['¿Cuántas hermanas?', 'weiblich, Mehrzahl']])}<p class="t-txt">Wie ein Adjektiv: Es richtet sich nach dem Nomen danach.</p>`));
+  st.push(pk(0)); st.push(pk(1));
+  st.push(P_('wo, wohin, woher', `${xTab([['¿Dónde vives?', 'Wo wohnst du?'], ['¿Adónde vas?', 'Wohin gehst du? (mit ir)'], ['¿De dónde eres?', 'Woher kommst du? (mit ser de)']])}`));
+  st.push(pk(3)); st.push(pk(5));
+  st.push(P_('qué oder cuál?', `<p class="t-txt"><b>qué</b> steht vor einem Nomen oder fragt nach „was“: ¿Qué libro lees? ¿Qué haces?</p><p class="t-txt"><b>cuál</b> steht vor <b>es / son</b>, wenn man nach einer Angabe aus vielen möglichen fragt: <b>¿Cuál es</b> tu número / tu dirección / tu color favorito?</p>`));
+  st.push(pk(6));
+  st.push(P_('por qué oder porque?', `${xEx([['¿Por qué estudias español?', 'Warum lernst du Spanisch?'], ['Porque me gusta.', 'Weil es mir gefällt.']])}<p class="t-txt">Frage: zwei Wörter mit Akzent. Antwort: ein Wort ohne Akzent.</p><p class="t-txt">Und Präpositionen kommen nach vorne: <b>¿Con quién?</b> <b>¿De quién?</b> <b>¿A qué hora?</b></p>`));
+  st.push(pk(10)); st.push(pk(14));
+  shuffle(FQ.map((_, i) => i)).slice(0, 6).forEach((i, n) => { const [q, a, de, why] = FQ[i]; st.push(T_(q, de, a, why, n < 3)); });
+  return st;
+}
+const fwItems = () => FQ.map(([q, a, de, why]) => ({ q, sub: de, a: [a], show: a, why, say: q.replace('___', a) }));
+
+// --- 6. Posesivos ---
+const possBody = () => `<div class="card t-card"><h3 class="t-h">Wem gehört es?</h3>${xTab([['yo', 'mi · mis', 'mein'], ['tú', 'tu · tus', 'dein'], ['él / ella / usted', 'su · sus', 'sein / ihr / Ihr'], ['nosotros', 'nuestro/-a · nuestros/-as', 'unser'], ['vosotros', 'vuestro/-a · vuestros/-as', 'euer'], ['ellos / ustedes', 'su · sus', 'ihr / Ihr']])}
+  <p class="g-note"><b>1.</b> Wem es gehört, bestimmt das Wort (mi, tu, su …). <b>2.</b> Das Ding bestimmt die Endung: mehrere Dinge + s. Nur nuestro und vuestro haben auch -o / -a.</p>
+  ${xEx([['mi hermano · mis hermanos', 'mein Bruder · meine Brüder'], ['nuestra madre · nuestros abuelos', 'unsere Mutter · unsere Großeltern'], ['su padre', 'sein, ihr oder Ihr Vater']])}
+  <p class="g-note">Achtung: <b>tu</b> (dein) ohne Akzent, <b>tú</b> (du) mit Akzent. <b>mi</b> (mein) ohne, <b>mí</b> (a mí) mit.</p></div>`;
+function possSteps() {
+  const st = [], one = (o, n) => { const x = poss(o, n), opts = [x.full, ...OWN.map((_, k) => poss(k, n).full), n[2] === 's' ? poss(o, [n[0] + 's', n[1], 'p', n[3]]).full : '']; return K_(x.de, `(${OWN[o][0]}) ___ ${n[0]}`, x.full, [...new Set(opts)], o === 3 || o === 4 ? 'nuestro/vuestro: Endung passt sich an das Ding an (Geschlecht und Zahl).' : 'Das Ding bestimmt: eins → ohne s, mehrere → mit s.', x.full); };
+  st.push(P_('mi, tu, su …', `${xTab([['yo', 'mi'], ['tú', 'tu'], ['él / ella / usted', 'su'], ['nosotros', 'nuestro'], ['vosotros', 'vuestro'], ['ellos / ustedes', 'su']])}<p class="t-txt">Sie stehen vor dem Nomen: <b>mi madre</b>, <b>tu padre</b>, <b>su hermano</b>.</p>`, 'mi, tu, su, nuestro, vuestro, su'));
+  st.push(one(0, NOUNS[9])); st.push(one(1, NOUNS[4]));
+  st.push(P_('Mehrere Dinge: + s', `${xEx([['mi hermano → mis hermanos', 'mein Bruder → meine Brüder'], ['tu prima → tus primas', 'deine Cousine → deine Cousinen'], ['su hijo → sus hijos', 'sein Sohn → seine Kinder']])}<p class="t-txt">Nicht die Person zählt, sondern das <b>Ding</b>: Ich habe mehrere Brüder → <b>mis</b> hermanos.</p>`));
+  st.push(one(0, NOUNS[2])); st.push(one(2, NOUNS[8]));
+  st.push(P_('nuestro und vuestro: vier Formen', `${xTab([['', 'Einzahl', 'Mehrzahl'], ['männlich', 'nuestro tío', 'nuestros tíos'], ['weiblich', 'nuestra tía', 'nuestras tías']])}<p class="t-txt">Nur nuestro und vuestro passen sich auch an männlich und weiblich an. Wieder bestimmt das <b>Ding</b>: nuestr<b>a</b> madre, auch wenn „wir“ Jungs sind.</p>`));
+  st.push(one(3, NOUNS[9])); st.push(one(3, NOUNS[13])); st.push(one(4, NOUNS[5]));
+  st.push(P_('su hat viele Bedeutungen', `<p class="t-txt"><b>su padre</b> kann heißen: sein Vater, ihr Vater, Ihr Vater oder ihr (Mehrzahl) Vater. Wenn es unklar ist, sagt man: <b>el padre de Ana</b>.</p><p class="t-txt">Und: <b>tu</b> (dein) hat keinen Akzent, <b>tú</b> (du) schon.</p>`));
+  shuffle(OWN.map((_, k) => k)).slice(0, 5).forEach((o, i) => { const n = shuffle(NOUNS)[0], x = poss(o, n); st.push(T_(x.de, `(${OWN[o][0]}) ___ ${n[0]}`, [x.full, x.es], 'Wem es gehört → mi/tu/su/nuestro …; Endung nach dem Ding.', i < 2, x.full)); });
+  return st;
+}
+
+// Alles für den Test zusammen: Lektionen mit Erklärung, Schritten und Abfrage
+const XL = { basis: { body: basisBody, steps: basisSteps, items: basisItems }, serestar: { body: seBody, steps: seSteps, items: seItems }, adj: { body: adjBody, steps: adjSteps, items: adjItems }, gus: { body: gusBody, steps: gusSteps, items: gusItems }, frage: { body: fwBody, steps: fwSteps, items: fwItems }, poss: { body: possBody, steps: possSteps, items: null } };
+// Für den Spickzettel auf der Testseite
+export const cheatSheet = id => XL[id] ? XL[id].body() : '';
+
 export const TOPICS = [
+  { id: 'basis', t: 'Personen und Konjugieren', s: 'nosotros, vosotros, ustedes oder ellos?', col: ['#ff9f43', '#c96f12'], test: true },
   { id: 'pron', t: 'Personalpronomen', s: 'yo, tú, él, ella, usted …', col: ['#ffb84d', '#c98419'] },
   { id: 'ser', t: 'ser', s: 'soy, eres, es …', col: ['#ff5fa2', '#c93a78'], verb: 'ser' },
   { id: 'estar', t: 'estar', s: 'estoy, estás, está …', col: ['#5aa9ff', '#2f6fc4'], verb: 'estar' },
+  { id: 'serestar', t: 'ser oder estar?', s: 'Wann welches „sein“?', col: ['#8f7bff', '#5a46c9'], test: true },
   { id: 'tener', t: 'tener', s: 'tengo, tienes, tenemos …', col: ['#7ed492', '#3f9a57'], verb: 'tener' },
   { id: 'poder', t: 'poder', s: 'puedo, puedes, podemos …', col: ['#b58cff', '#7a52c7'], verb: 'poder' },
   { id: 'llamarse', t: 'llamarse', s: 'me llamo, te llamas …', col: ['#ff8a6b', '#c75438'], verb: 'llamarse' },
   { id: 'reg', t: 'Verben auf -ar, -er, -ir', s: 'hablo, comes, vivimos …', col: ['#43c6c0', '#21857f'] },
   { id: 'aus', t: 'Ausnahmen', s: 'tengo, quiero, puedo, voy …', col: ['#ff7a59', '#c24a2c'] },
   { id: 'sert', t: 'ser in allen Zeiten', s: 'fui, era, seré, sería, sea', col: ['#ff6fcf', '#b83c93'] },
-  { id: 'poss', t: 'mi, tu, su, nuestro …', s: 'Possessivbegleiter', col: ['#ffd54d', '#c9a019'] },
-  { id: 'gus', t: 'me gusta / me gustan', s: 'ich mag, du magst …', col: ['#9ad14b', '#5f9a1d'] },
+  { id: 'poss', t: 'Posesivos: mi, tu, su, nuestro …', s: 'Wem gehört es?', col: ['#ffd54d', '#c9a019'], test: true },
+  { id: 'adj', t: 'Adjektive anpassen', s: 'alto, alta, altos, altas', col: ['#4dd0e1', '#1f8f9c'], test: true },
+  { id: 'gus', t: 'gustar, encantar, interesar, parecer', s: 'me gusta, me encantan, me parece …', col: ['#9ad14b', '#5f9a1d'], test: true },
+  { id: 'frage', t: 'Fragewörter', s: 'qué, quién, cuál, dónde …', col: ['#f06292', '#b03562'], test: true },
 ];
 
 // Aufgaben eines Themas: { q, sub, a: [richtige Antworten], show, say }
 function items(id) {
   const T = TOPICS.find(t => t.id === id);
   if (T && T.verb) { const v = IRR[T.verb]; return v.forms.map((f, p) => ({ q: `${PR[p]} · ${T.verb}`, sub: v.deForms[p], a: [f, `${PRSAY[p]} ${f}`], show: f, why: whyOf(T.verb, v.forms, p), say: (T.verb === 'llamarse' ? '' : PRSAY[p] + ' ') + f })); }
+  if (XL[id] && XL[id].items) return XL[id].items();
   if (id === 'pron') return [...PRON.map(([d, e]) => ({ q: d, sub: 'auf Spanisch', a: e.split(' / '), show: e, say: e.split(' / ')[0] })), ...PRON.slice(0, 5).map(([d, e]) => ({ q: e.split(' / ')[0], sub: 'auf Deutsch', a: [d.replace(/\s*\(.*\)/, ''), d], show: d, de: true, say: e.split(' / ')[0] }))];
   if (id === 'reg') return shuffle(REG).slice(0, 16).map(([inf, de]) => { const p = Math.floor(Math.random() * 6), f = reg(inf)[p]; return { q: `${PR[p]} · ${inf}`, sub: `${PRDE[p]} · ${de}`, a: [f, `${PRSAY[p]} ${f}`], show: f, why: `Regelmäßig: Stamm ${inf.slice(0, -2)}- plus Endung -${END[inf.slice(-2)][p]}.`, say: `${PRSAY[p]} ${f}` }; });
   if (id === 'aus') return shuffle(AUS).slice(0, 16).map(([inf, de, forms, g, extra]) => { const x = exc(inf, forms), ps = [0, 1, 2, 3, 4, 5].filter(p => x[p]), p = Math.random() < .75 && ps.length ? shuffle(ps)[0] : Math.floor(Math.random() * 6); return { q: `${PR[p]} · ${inf}`, sub: `${PRDE[p]} · ${de}`, a: [forms[p], `${PRSAY[p]} ${forms[p]}`], show: forms[p], why: whyOf(inf, forms, p, extra) || AUS_G[g].r, say: `${PRSAY[p]} ${forms[p]}` }; });
@@ -68,6 +335,7 @@ function items(id) {
   if (id === 'poss') return OWN.flatMap((o, oi) => shuffle(NOUNS).slice(0, 3).map(n => { const x = poss(oi, n); return { q: x.de, sub: `(${o[0]}) ___ ${n[0]}`, a: [x.full, x.es], show: x.full, say: x.full }; }));
   if (id === 'gus') return GUS.flatMap(([pr, de, who]) => shuffle(THINGS).slice(0, 2).map(([es, d, pl]) => { const v = `${pr} ${pl ? 'gustan' : 'gusta'}`; return { q: `${de} ${d}`, sub: `(${who}) ___ ${es}`, a: [`${v} ${es}`, v], show: `${v} ${es}`, say: `${v} ${es}` }; }));
   if (id === 'mix') return TOPICS.flatMap(t => shuffle(items(t.id)).slice(0, 3));
+  if (id === 'probe') return ['basis', 'serestar', 'adj', 'gus', 'frage', 'poss'].flatMap(t => shuffle(items(t)).slice(0, t === 'poss' ? 3 : 4));
   return [];
 }
 
@@ -208,6 +476,7 @@ export function teachSteps(id, bodyHtml = '') {
   if (id === 'reg') return regSteps();
   if (id === 'aus') return ausSteps();
   if (id === 'sert') return sertSteps();
+  if (XL[id]) return XL[id].steps();
   // Pronomen, mi/tu/su, gustar: erst die Tabelle, dann antippen, dann mit Hilfe schreiben
   const its = shuffle(items(id));
   return [{ k: 'info', title: T.t, html: bodyHtml }, ...its.slice(0, 6).map(x => ({ k: 'pick', q: x.q, sub: x.sub, a: x.show, opts: pickOpts(x.show, its.filter(y => !!y.de === !!x.de).map(y => y.show)), say: x.de ? '' : x.say })), ...its.slice(6, 11).map((x, i) => ({ ...x, k: 'type', hint: i < 3, say: x.de ? '' : x.say }))];
@@ -215,17 +484,23 @@ export function teachSteps(id, bodyHtml = '') {
 
 /* ---------- Ansicht ---------- */
 const sayBtn = (t, cls = '') => canSay() && t ? `<button class="say sm ${cls}" data-say="${esc(t)}" data-lang="es" aria-label="Anhören">${ic('speaker')}</button>` : '';
+// Von der Testseite aus direkt ein Thema starten: danach geht es dorthin zurück
+let pend = null;
+export function gramGo(id, mode, ret = 'test') { pend = { id, mode, ret }; if (location.hash === '#verben') dispatchEvent(new Event('hashchange')); else location.hash = 'verben'; }
+const doneEv = detail => dispatchEvent(new CustomEvent('palabra:done', { detail: { src: 'gram', ...detail } }));
 export function vGram(v, ctx) {
-  let topic = null;
+  let topic = null, ret = null;
+  const goRet = () => { location.hash = ret; };
   ctx.cleanup(() => { stopSay(); document.body.classList.remove('focus'); });
 
   function lobby() {
-    document.body.classList.remove('focus'); mood('calm'); topic = null;
+    document.body.classList.remove('focus'); mood('calm'); topic = null; ret = null;
     const p = prog();
     v.innerHTML = `<section class="page-head"><p class="kicker">Aus deiner Lernunterlage, Lektion 1 bis 3</p><h1>Verben &amp; <span class="swash">Grammatik</span></h1>
       <p class="lead">Tippe ein Thema an und starte mit „Erst lernen“: Ladora erklärt dir Schritt für Schritt, mit allen Ausnahmen. Danach erst die Abfrage.</p></section>
+      <a class="x-banner" href="#test">${ic('flame')}<span><b>Test in 2 Tagen</b><small>Plan mit allen Themen, Erklärungen und Probetest</small></span>${ic('back', 'chev')}</a>
       <button class="btn big block" id="gMix">${ic('bolt')}<span>Alles gemischt üben</span></button>
-      <div class="gtopics">${TOPICS.map(t => { const b = (p[t.id] || {}).best; return `<button class="gtopic" data-t="${t.id}" style="--u:${t.col[0]};--u-d:${t.col[1]}"><span class="gt-dot" aria-hidden="true"></span><span class="gt-t"><b>${esc(t.t)}</b><small>${esc(t.s)}</small></span><span class="gt-p">${b == null ? `<em>${(p[t.id] || {}).learned ? 'gelernt' : 'erst lernen'}</em>` : `<b class="dot-num">${b}</b><small>%</small>`}</span></button>`; }).join('')}</div>`;
+      <div class="gtopics">${TOPICS.map(t => { const b = (p[t.id] || {}).best; return `<button class="gtopic" data-t="${t.id}" style="--u:${t.col[0]};--u-d:${t.col[1]}"><span class="gt-dot" aria-hidden="true"></span><span class="gt-t"><b>${esc(t.t)}</b><small>${esc(t.s)}</small></span><span class="gt-p">${b == null || !(p[t.id] || {}).n ? `<em>${(p[t.id] || {}).learned ? 'gelernt' : 'erst lernen'}</em>` : `<b class="dot-num">${b}</b><small>%</small>`}</span></button>`; }).join('')}</div>`;
     v.onclick = e => { const t = e.target.closest('[data-t]'); if (t) return open(t.dataset.t); if (e.target.closest('#gMix')) drill('mix'); };
   }
 
@@ -241,12 +516,13 @@ export function vGram(v, ctx) {
     else if (id === 'sert') body = `<div class="g-scroll"><table class="g-big"><thead><tr><th></th>${SERT.map(([n, de]) => `<th>${esc(n)}<small>${esc(de)}</small></th>`).join('')}</tr></thead><tbody>${PR.map((pr, p) => `<tr><th>${pr}</th>${SERT.map(s => `<td>${s[2][p]}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="g-note">Befehl: ¡sé! (tú) · ¡sea! (Ud.) · ¡sed! (vosotros) · ¡sean! (Uds.) · Gerundio: siendo · Partizip: sido</p>`;
     else if (id === 'poss') body = table('Wem gehört es?', OWN.map(([pr, es, de], oi) => [pr, es.endsWith('r') ? `${es}o / ${es}a · ${es}os / ${es}as` : `${es} · ${es}s`, de, es.endsWith('r') ? es + 'o' : es]), '1. Wem es gehört, bestimmt das Wort. 2. Das Ding bestimmt die Endung: mehrere Dinge + s, bei nuestr- und vuestr- auch männlich -o, weiblich -a. su padre kann heißen: sein, ihr oder Ihr Vater.');
     else if (id === 'gus') body = table('gustar · mögen', GUS.map(([pr, de, who]) => [who, `${pr} gusta(n)`, de, `${pr} gusta`]), 'gusta für eine Sache oder ein Verb (me gusta la música, me gusta viajar), gustan für mehrere Sachen (me gustan las flores).');
+    if (XL[id]) body = XL[id].body();
     const canFill = !!(topic.verb || id === 'reg' || id === 'sert' || id === 'aus'), learned = (prog()[id] || {}).learned;
-    v.innerHTML = `<section class="page-head"><button class="link g-back" id="gBack">${ic('back')}<span>Alle Themen</span></button><h1>${esc(topic.t)}</h1><p class="lead">${esc(topic.s)}</p></section>
+    v.innerHTML = `<section class="page-head"><button class="link g-back" id="gBack">${ic('back')}<span>${ret ? 'Zurück zum Plan' : 'Alle Themen'}</span></button><h1>${esc(topic.t)}</h1><p class="lead">${esc(topic.s)}</p></section>
       <button class="btn big block t-start ${learned ? 'ghost' : ''}" id="gTeach">${ic('book')}<span>${learned ? 'Nochmal Schritt für Schritt lernen' : 'Erst lernen: Schritt für Schritt'}</span></button>
       <div class="g-learn">${body}</div>
       <div class="g-acts">${canFill ? `<button class="btn big ghost" id="gFill">${ic('grid')}<span>Tabelle ausfüllen</span></button>` : ''}<button class="btn big ${learned ? '' : 'ghost'}" id="gGo">${ic('bolt')}<span>Üben${learned ? '' : ' (Abfrage)'}</span></button></div>`;
-    v.onclick = e => { if (e.target.closest('#gBack')) lobby(); else if (e.target.closest('#gTeach')) teach(id); else if (e.target.closest('#gGo')) drill(id); else if (e.target.closest('#gFill')) fill(id); };
+    v.onclick = e => { if (e.target.closest('#gBack')) ret ? goRet() : lobby(); else if (e.target.closest('#gTeach')) teach(id); else if (e.target.closest('#gGo')) drill(id); else if (e.target.closest('#gFill')) fill(id); };
     scrollTo(0, 0);
   }
   function table(title, rows, note = '') {
@@ -294,7 +570,7 @@ export function vGram(v, ctx) {
       <div class="g-drill t-step" id="gd"></div>
       <div class="l-foot"><button class="btn ghost" id="gHint">${ic('bulb')}<span>Tipp</span></button><button class="btn" id="gOk">Weiter</button></div></div>`;
     const box = $('#gd', v), ok = $('#gOk', v), hint = $('#gHint', v);
-    $('#gX', v).onclick = () => open(id);
+    $('#gX', v).onclick = () => ret ? goRet() : open(id);
     const fb = (good, st, note) => { const res = $('#gRes', box); res.className = 'g-res ' + (good ? 'good' : 'bad'); res.innerHTML = good ? `${ic('check')}<span>${esc(note || 'Richtig!')}${st.why && note !== st.why && /Ausnahme|Akzent|Achtung/.test(st.why) ? ' · ' + esc(st.why) : ''}</span>` : `<span>Richtig ist: <b>${esc(st.show || st.a)}</b>${st.why ? '<br>' + esc(st.why) : ''}</span>${st.say ? sayBtn(st.say) : ''}`; };
     const done = (good, st) => {
       if (good) { sfx.ok(); buzz(12); addXp(1); box.classList.add('g-good'); setTimeout(() => box.classList.remove('g-good'), 500); if (st.say) say(st.say, { lang: 'es', rate: S.prefs.rate }); }
@@ -333,17 +609,18 @@ export function vGram(v, ctx) {
       markDone('gram'); flush(); document.body.classList.remove('focus'); mood('good');
       v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${esc(T.t)} <span class="swash">gelernt!</span></h1>
         <p class="lead">${wrong ? `${wrong} ${wrong === 1 ? 'Fehler hast' : 'Fehler hast'} du am Ende nochmal geübt.` : 'Ohne einen Fehler.'} Jetzt kannst du es in der Übung abfragen lassen.</p>
-        <div class="end-btns"><button class="btn big" id="gGo2">${ic('bolt')}<span>Jetzt üben</span></button><button class="btn big ghost" id="gBack2">Zur Tabelle</button></div></div>`;
+        <div class="end-btns">${ret ? `<button class="btn big" id="gRet">${ic('check')}<span>Weiter im Plan</span></button>` : ''}<button class="btn big ${ret ? 'ghost' : ''}" id="gGo2">${ic('bolt')}<span>Jetzt üben</span></button><button class="btn big ghost" id="gBack2">${ret ? 'Erklärung nachlesen' : 'Zur Tabelle'}</button></div></div>`;
       fx.mascot.mount($('[data-mascot]', v)); confetti(80); sfx.win(); fx.mascot.react('happy');
-      $('#gGo2', v).onclick = () => drill(id); $('#gBack2', v).onclick = () => open(id);
+      doneEv({ id, mode: 'teach', wrong });
+      $('#gGo2', v).onclick = () => drill(id); $('#gBack2', v).onclick = () => open(id); const gr = $('#gRet', v); if (gr) gr.onclick = goRet;
     }
     show();
   }
 
   // Schnell-Übung: eine Form nach der anderen tippen. Falsches kommt am Ende nochmal.
   function drill(id) {
-    const pool = shuffle(items(id)), list = pool.slice(0, id === 'mix' ? 20 : 12); let i = 0, right = 0, first = 0, phase = 'ask', tries = 0;
-    const back = () => id === 'mix' ? lobby() : open(id);
+    const pool = shuffle(items(id)), list = pool.slice(0, id === 'mix' ? 20 : id === 'probe' ? 24 : 12); let i = 0, right = 0, first = 0, phase = 'ask', tries = 0;
+    const back = () => ret ? goRet() : id === 'mix' || id === 'probe' ? lobby() : open(id);
     document.body.classList.add('focus'); mood('focus');
     v.innerHTML = `<div class="g-run"><div class="l-top"><button class="icon-btn" id="gX" aria-label="Übung beenden">${ic('x')}</button><div class="bar"><i></i></div><span class="l-xp">${ic('bolt')}<b id="gxp">0</b></span></div>
       <div class="g-drill" id="gd"></div>
@@ -371,15 +648,16 @@ export function vGram(v, ctx) {
     hint.onclick = () => { const it = list[i], s = it.show, n = Math.max(1, Math.ceil(s.length / 3)); const res = $('#gRes', box); res.className = 'g-res'; res.textContent = 'Beginnt mit: ' + s.slice(0, n) + '…'; tries++; };
     function end() {
       const total = list.filter(x => !x.again).length, pct = Math.round(first / total * 100);
-      if (id !== 'mix') saveProg(id, pct); else saveProg('mix', pct); markDone('gram'); flush();
+      if (id !== 'probe') saveProg(id, pct); markDone('gram'); flush(); doneEv({ id, mode: 'drill', pct, first, total, miss: list.filter(x => x.again).map(x => x.q) });
       document.body.classList.remove('focus'); mood('good');
       v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${pct >= 90 ? 'Sitzt <span class="swash">perfekt!</span>' : pct >= 60 ? 'Gut <span class="swash">gemacht!</span>' : 'Weiter <span class="swash">üben!</span>'}</h1>
         <p class="lead">${first} von ${total} beim ersten Versuch richtig. Was falsch war, hast du am Ende nochmal geübt.</p>
-        <div class="end-btns"><button class="btn big" id="gAgain">${ic('repeat')}<span>Nochmal</span></button><button class="btn big ghost" id="gBack2">${id === 'mix' ? 'Zu den Themen' : 'Zur Tabelle'}</button></div></div>`;
+        <div class="end-btns">${ret ? `<button class="btn big" id="gRet">${ic('check')}<span>Weiter im Plan</span></button>` : ''}<button class="btn big ${ret ? 'ghost' : ''}" id="gAgain">${ic('repeat')}<span>Nochmal</span></button>${ret ? '' : `<button class="btn big ghost" id="gBack2">${id === 'mix' ? 'Zu den Themen' : 'Zur Tabelle'}</button>`}</div></div>`;
       fx.mascot.mount($('[data-mascot]', v)); if (pct >= 60) { confetti(90); sfx.win(); fx.mascot.react('happy'); }
-      $('#gAgain', v).onclick = () => drill(id); $('#gBack2', v).onclick = back;
+      $('#gAgain', v).onclick = () => drill(id); const gb = $('#gBack2', v); if (gb) gb.onclick = back; const gr = $('#gRet', v); if (gr) gr.onclick = goRet;
     }
     show();
   }
-  lobby();
+  if (pend) { const p = pend; pend = null; if (TOPICS.some(t => t.id === p.id)) open(p.id); else lobby(); ret = p.ret; if (p.mode === 'teach') teach(p.id); else if (p.mode === 'drill') drill(p.id); }
+  else lobby();
 }

@@ -15,7 +15,7 @@ t verben node others.js gram & t erklaeren node others.js tour & t spiele node o
 t durchklicken node crawl.js mobile es,ph & t springen-pc node scroll.js desktop 1 aquarell es,ph & PART=0/2 bot es nodes mobile & PART=1/2 bot es nodes mobile & wait
 bot en nodes mobile & bot ph nodes mobile & bot mu nodes mobile & bot bw nodes mobile & wait
 bot ma nodes mobile & bot es kinds mobile & bot en kinds mobile & bot ph kinds mobile & wait
-bot es plan mobile & bot bw plan mobile & bot mu kinds mobile & bot de kinds mobile & wait
+t test2 node test2.js mobile aquarell & bot es test2 mobile & bot es plan mobile & bot bw plan mobile & bot mu kinds mobile & bot de kinds mobile & wait
 PART=0/3 bot es nodes desktop & STYLE=mono bot en plan mobile & VP=360x640 PART=1/3 bot es nodes mobile-klein & t durchklicken-pc node crawl.js desktop es heute,pfad,vokabeln,ich,upload & wait
 t spiele-klein node others.js games 360x640 & DARK=1 t durchklicken-dunkel node crawl.js mobile es heute,pfad,vokabeln,ich & wait
 node summary.js > logs/ERGEBNIS.txt 2>&1; cat logs/ERGEBNIS.txt

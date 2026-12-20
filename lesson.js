@@ -298,6 +298,19 @@ function build(sess) {
     const cs = shuffle(pick).slice(0, n);
     return cs.length ? { title: sess.title || 'Gemischt', items: spread(reviewItems(cs)), bonus: 8 } : null;
   }
+  // Testvorbereitung: ein Paket neuer Wörter (wie eine Lektion) oder der Probetest quer durch die gewählten Einheiten
+  if (sess.kind === 'pack') {
+    const cs = cardsOf(cid).filter(c => sess.ids.includes(c.id)); if (!cs.length) return null;
+    const d = deckById(cs[0].deck), known = cs.filter(c => !isNew(c)).length >= cs.length * .8;
+    return { title: sess.title || d.title, items: known ? [{ type: 'cards', deck: d, cards: cs }, ...planItems(cs, 'kurz', [], true)] : lessonItems(d, cs, false, 1), bonus: 8 };
+  }
+  if (sess.kind === 'probe') {
+    const all = cardsOf(cid).filter(c => (sess.decks || []).includes(c.deck)); if (!all.length) return null;
+    const weak = weakFirst(shuffle(all)).slice(0, 15), pool = shuffle([...weak, ...shuffle(all.filter(c => !weak.includes(c))).slice(0, 10)]);
+    const wr = weakFirst(pool.filter(c => fitWrite(c, deckById(c.deck)))).slice(0, 12), out = [];
+    pool.filter(c => !wr.includes(c)).forEach((c, i) => out.push(buildOrChoose(c, deckById(c.deck), i % 2 === 1)));
+    return { title: sess.title || 'Probetest Vokabeln', items: [...out, ...shuffle(wr).map(c => item('type', c, deckById(c.deck)))], bonus: 20, test: true };
+  }
   if (sess.kind === 'all') { const all = shuffle(cardsOf(cid)), cs = sess.n ? all.slice(0, sess.n) : all; return cs.length ? { title: 'Ganzer Stoff', items: reviewItems(cs), bonus: 10 } : null; }
   if (sess.kind === 'long') { const nx = nextLesson(cid); if (!nx) return build({ kind: 'review' }); const a = build({ kind: 'node', deck: nx.deck.id, i: nx.i }); const due = dueCards(cid).slice(0, 8); a.items.push(...reviewItems(due)); a.title += ' und Wiederholen'; return a; }
   return null;
@@ -317,7 +330,7 @@ export function vLesson(v, ctx) {
   if (plan) { plan.items = teachFirst(plan.items); if (muted('write')) { let n = 0; plan.items = plan.items.map(x => x.card && (x.type === 'type' || x.type === 'fix') ? noWrite(x, n++) : x); } }
   if (!plan || !plan.items.length) { v.innerHTML = `<div class="end"><h1>Gerade nichts zu tun</h1><p class="lead">Für diese Auswahl gibt es im Moment keine Aufgaben. Schau im Lernpfad vorbei oder lade ein neues Blatt hoch.</p><a class="btn big" href="#pfad">Zum Lernpfad</a></div>`; return; }
   document.body.classList.add('focus');
-  const back = ['heute', 'pfad', 'vokabeln', 'upload', 'ich'].includes(ctx && ctx.from) ? ctx.from : 'pfad';
+  const back = ['heute', 'pfad', 'vokabeln', 'upload', 'ich', 'test'].includes(ctx && ctx.from) ? ctx.from : 'pfad';
   const items = plan.items, lang = course().lang; let i = 0, right = 0, tried = 0, total = items.length; const t0 = Date.now(); let cur = null, hintN = 0, phase = 'answer', xp = 0;
   const practiced = new Set(), raised = new Set(), failed = new Set();
   v.innerHTML = `<div class="lesson">
@@ -391,6 +404,7 @@ export function vLesson(v, ctx) {
     const secs = Math.round((Date.now() - t0) / 1000), acc = Math.round(right / Math.max(tried, 1) * 100);
     addXp(plan.bonus); xp += plan.bonus; if (plan.node) completeNode(plan.node[0], plan.node[1]); if (plan.mark) markDone(plan.mark);
     ctx.updHeader(true); flush(); stopSay(); addTime(secs);
+    dispatchEvent(new CustomEvent('palabra:done', { detail: { src: 'lesson', kind: sess.kind, tag: sess.tag, acc, miss: [...failed] } }));
     const pl = plan.plan ? planOf() : null, mins = Math.round(timeToday() / 60);
     const nx = nextLesson(), goalHit = xpToday() >= S.prefs.goal && xpToday() - xp < S.prefs.goal;
     const low = plan.test && acc < 50;   // ehrlich bleiben: unter der Hälfte ist ein Test nicht „geschafft“
@@ -399,7 +413,7 @@ export function vLesson(v, ctx) {
     v.innerHTML = `<div class="end"><div class="stage" data-mascot="duo"></div><h1>${esc(plan.test ? 'Test' : 'Runde')} <span class="swash">${low ? 'beendet' : 'geschafft!'}</span></h1><p class="lead">${esc(msg)}${goalHit ? ' Und dein Tagesziel ist erreicht.' : ''}</p>
       <div class="stats"><div class="stat"><b class="dot-num">+${xp}</b><span class="k">XP</span></div><div class="stat"><b class="dot-num">${acc}%</b><span class="k">richtig</span></div><div class="stat"><b class="dot-num">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b><span class="k">Minuten</span></div></div>
       ${pl ? `<div class="day-box"><p><b>${pl.todo.length ? `Heute ${pl.doneToday} von ${pl.ids.length} neuen ${course().kind === 'qa' ? 'Aufgaben' : 'Wörtern'}` : 'Heutige Portion geschafft!'}</b> · ${mins} von ${PLAN_MIN} Minuten</p><span class="meter"><i style="width:${Math.min(100, Math.round(pl.doneToday / Math.max(pl.ids.length, 1) * 100))}%"></i></span></div>` : ''}
-      <div class="end-btns">${pl ? `<button class="btn big" id="morePlan">${pl.todo.length ? 'Nächste Runde' : 'Noch eine Runde festigen'}</button>` : ''}${nx && plan.node ? `<button class="btn big" id="more">Nächste Lektion</button>` : ''}<a class="btn big ${(nx && plan.node) || pl ? 'ghost' : ''}" href="#${plan.node ? 'pfad' : back}">${plan.node ? 'Zum Lernpfad' : pl ? 'Für jetzt genug' : 'Fertig'}</a></div></div>`;
+      <div class="end-btns">${pl ? `<button class="btn big" id="morePlan">${pl.todo.length ? 'Nächste Runde' : 'Noch eine Runde festigen'}</button>` : ''}${nx && plan.node ? `<button class="btn big" id="more">Nächste Lektion</button>` : ''}<a class="btn big ${(nx && plan.node) || pl ? 'ghost' : ''}" href="#${plan.node ? 'pfad' : back}">${plan.node ? 'Zum Lernpfad' : pl ? 'Für jetzt genug' : back === 'test' ? 'Weiter im Plan' : 'Fertig'}</a></div></div>`;
     const mp = $('#morePlan', v); if (mp) mp.onclick = () => startSession({ kind: 'plan' });
     document.body.classList.remove('focus');
     fx.mascot.mount($('[data-mascot]', v)); mood('good'); setTimeout(() => { fx.mascot.react('happy'); if (!low) confetti(150); sfx.win(); }, 350);
