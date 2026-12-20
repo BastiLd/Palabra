@@ -9,6 +9,7 @@ import { vUpload, parseLines } from './upload.js';
 import { vCall } from './call.js';
 import { vGram } from './grammar.js';
 import { vMix } from './mix.js';
+import { vTest, testInfo } from './test2.js';
 import { vTour, tourMinutes, tourPos, tourSlides } from './tour.js';
 import { initPullToRefresh } from './ptr.js';
 import { startOnboarding, onboardingOpen } from './onboard.js';
@@ -74,7 +75,7 @@ onSync(updSync);
 
 /* ---------- Navigation ---------- */
 const GAME_IDS = GAMES.map(g => g.id);
-const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram, mischen: vMix, stoff: vTour };
+const routes = { heute: vHome, pfad: vPath, lektion: vLesson, spiele: vGames, anruf: vCall, upload: vUpload, vokabeln: vVocab, ich: vMe, verben: vGram, mischen: vMix, stoff: vTour, test: vTest };
 GAME_IDS.forEach(id => routes[id] = vGames);
 const route = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : 'heute';
 const moodFor = n => n === 'anruf' ? 'call' : n === 'lektion' ? 'focus' : (n === 'spiele' || GAME_IDS.includes(n)) ? 'play' : 'calm';
@@ -231,6 +232,7 @@ function vHome(v) {
     </div>
     <div class="stage hero-stage" data-mascot="duo" aria-hidden="true"></div>
   </section>
+  ${cid === 'es' ? (() => { const ti = testInfo(); return `<a class="x-banner x-home" href="#test">${ic('flame')}<span><b>Test in 2 Tagen${ti.started ? ` · Tag ${Math.min(ti.day, 3)}` : ''}</b><small>${ti.started ? `${ti.done} von ${ti.total} Schritten geschafft. Hier geht es weiter.` : 'Familie, Personen, ser/estar, gustar, Fragewörter: alles erklärt, mit Probetest'}</small></span>${ic('back', 'chev')}</a>`; })() : ''}
   <div class="cols"><div class="col-a">
   ${gi ? `<section class="card goal" data-tilt>
     <div class="goal-top"><div><p class="label">Dein Ziel</p><h2>${esc(goal.title)}</h2><p class="muted">${esc(fmtDate(goal.date))}</p><button class="link" data-goal="${esc(goal.id)}">Termin ändern</button></div>
