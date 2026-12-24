@@ -45,6 +45,7 @@ const OFRAG = `uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, 1.);
 const sstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const lerp = (a, b, k) => a + (b - a) * k;
 const TAU = Math.PI * 2;
+const SIDE = .2;     // so viel steht die Zeichenfläche links und rechts über (Anteil der Bühnenhöhe)
 const HEAD = 1.36;   // so viel höher als die Bühne ist die Zeichenfläche (muss zur Höhe in styles.css passen)
 
 class Fig {
@@ -278,7 +279,9 @@ export class Mascot {
     if (!this.el) return;
     const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
     const H = Math.round(h * HEAD);                    // Zeichenfläche ist höher als die Bühne: oben bleibt Luft für Sprünge und den Pinsel
-    this.r.setSize(w, H, false); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, 0, h - H, w, H); const ar = w / h, duo = this.mode === 'duo';
+    const W = w / h < 2 ? w + 2 * Math.round(h * SIDE) : w;   // schmale Bühnen: auch links und rechts Luft, sonst sind die Arme beim Drehen abgeschnitten
+    this.r.setSize(W, H, false); this.canvas.style.width = W + 'px'; this.canvas.style.left = (w - W) / 2 + 'px';
+    this.cam.aspect = w / h; this.cam.setViewOffset(w, h, (w - W) / 2, h - H, W, H); const ar = w / h, duo = this.mode === 'duo';
     this.cam.position.set(duo ? .08 : 0, duo ? 1.12 : 1.05, duo ? (ar < .9 ? 14.2 : ar < 1.3 ? 11 : ar > 1.9 ? 8.2 : 9) : (ar < .75 ? 9.6 : ar > 1.4 ? 6.9 : 7.6));
     this.cam.lookAt(duo ? .08 : 0, duo ? .86 : .82, 0); this.cam.updateProjectionMatrix();
   }

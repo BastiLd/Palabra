@@ -1,6 +1,6 @@
 # Befundliste und Testplan
 
-Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status. Darunter steht, was bei jedem weiteren Durchlauf wieder geprüft wird und wie man ihn startet.
+Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status. Darunter steht, was bei jedem weiteren Durchlauf wieder geprüft wird und wie man ihn startet.
 
 ## Gefunden und behoben
 
@@ -25,6 +25,21 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 17 | Tests | Auch mit 30 % richtig stand am Ende „Test geschafft!“ mit Konfetti. | Unter der Hälfte heißt es „Test beendet“ mit dem ehrlichen Hinweis, den Test nach dem Wiederholen noch einmal zu machen. Ab 80 % „Test bestanden“. | Bildschirmfoto, `play.js` |
 | 18 | Englisch-Grammatik | Fragen ohne Zusammenhang: „Regel 1: Positiver Satz bekommt …“ mit sinnlosen Antworten („immer isn’t it“, „keinen Tag“) und einem Tipp zur anderen Regel. „Wie heißt die Verneinung?“ sagte nicht, wovon. Gemeldet von Robert am 18.12. | Alle 95 Fragen durchgesehen und neu formuliert: Thema in der Frage, ein englisches Beispiel, bei Lücken das Verb in Klammern, falsche Antworten sind typische Fehler, die Erklärung erklärt genau diese Frage. Question Tags lernt man jetzt an Beispielsätzen (It’s cold today, ___?). Regel-Karten stehen in Zeilen statt als Block. Der Lernstand bleibt (`{ was: … }` hält die alte Kennung). | `data.js`, `play.js en`, Bildschirmfotos |
 | 19 | Alle Fragen-Fächer | In gemischten Runden stand über einer Frage nur „Was ist richtig?“, ohne Hinweis auf das Thema. | Über jeder Frage steht jetzt die Einheit („Question Tags“, „used to“, „Ohmsches Gesetz“). Dazu ein paar Fragen in Musik und BW ergänzt („Welche Musik war in der Renaissance wichtig?“ statt „Welche Musik war wichtig?“, „im Video“ entfernt). | Bildschirmfotos, `play.js` |
+| 20 | Sprechen, alle Runden | Das spanische Wort nach einer richtigen Antwort wurde sofort wieder abgewürgt: es begann, dann kam 0,7 Sekunden später schon die nächste Übung und schaltete die Stimme stumm. Gemeldet von Robert am 24.12. („nichts abgeschnitten während dem Sprechen“). | Weiter geht es erst, wenn die Stimme fertig ist, danach noch eine Sekunde Pause mit Balken. | `speech.js lektion` |
+| 21 | Sprechen, Anfang | Der Anfang des ersten Wortes fehlte, weil Browser direkt nach dem Abbrechen einer Ansage die nächste verschlucken. | Kurze Pause vor jeder neuen Ansage, ein leises Aufwecken der Stimme, lange Texte in Sätzen nacheinander. | `speech.js` |
+| 22 | Spiele | Bei schnellen Treffern (Paare, Memory) würgte ein Wort das andere ab. | Das neue Wort wartet, bis das laufende ausgesprochen ist. Zwischendurch bleibt nur das neueste in der Schlange. | `speech.js spiele` |
+| 23 | Sprechtempo | Zu schnell, vor allem mit den Windows-Stimmen. | Spanisch 0,76, Englisch 0,78, Deutsch 0,84 des normalen Tempos. „Langsam“ ist noch einmal deutlich langsamer. | `speech.js` (Höchsttempo) |
+| 24 | Mikrofon | Die Aufnahme endete bei der ersten Denkpause. | 2 Sekunden Stille, höchstens 30 Sekunden. | `speech.js rest` |
+| 25 | Anruf | Ladora legte mitten im letzten Satz auf. Das Mikrofon hörte manchmal ihr selbst zu. | Auflegen erst nach dem letzten Satz, beim Abspielen ist das Mikrofon zu. | `speech.js rest` |
+| 26 | Alle Knöpfe, Maus | Knöpfe hoben oder neigten sich beim Drüberfahren. Am Rand rutschten sie unter dem Zeiger weg und zuckten. | Beim Drüberfahren ändert sich nur noch die Farbe, nichts bewegt sich. | `hover.js` |
+| 27 | Markierungen | Der Rahmen um markierte Knöpfe war an vielen Stellen 4 px abgeschnitten (Fächer, Zeichenleiste, Auswahllisten, Reiter). Nach jeder Antwort erschien ein Rahmen um „Weiter“, obwohl niemand die Tastatur benutzt hatte. Text auf Knöpfen ließ sich blau markieren. | Platz für den Rahmen, kein Rahmen bei Maus und Finger, kein Markieren auf Knöpfen. Mit der Tabulatortaste bleibt der Rahmen sichtbar. | `hover.js` |
+| 28 | Lernpfad | Namen unter den Kreisen waren oben 3 px gekappt und endeten mitten im Wort. | Mehr Zeilenhöhe, gekürzt wird nur nach ganzen Wörtern. | `hover.js seiten`, `hover.js faecher` |
+| 29 | Verben-Trainer | Die Tasten für Sonderzeichen lagen halb unter dem Eingabefeld. | Abstand berichtigt. | `hover.js rest` |
+| 30 | Ladore und Ladora | Arme, Pinsel und Blasen waren links und rechts abgeschnitten, sobald sich die Figur drehte oder hüpfte (30 Stellen). | Die Zeichenfläche ist breiter als der sichtbare Platz. | `figur.js` |
+| 31 | Laptop-Fenster mit wenig Höhe | „Kann gerade nicht zuhören“ steckte halb unter dem Prüfen-Knopf. In der Einführung musste man für „Weiter“ scrollen. | Übungen und Einführung rücken zusammen. Reicht der Platz trotzdem nicht, läuft der Text weich aus, statt hart zu enden. | `hover.js lektion 1366x650`, Bildschirmfotos |
+| 32 | Anruf am Handy | Der Lautsprecher rutschte in der Sprechblase nach links unten. Der Titel endete mit „im ...“. | Lautsprecher bleibt rechts oben, der Titel ist kürzer und darf zwei Zeilen haben. | Bildschirmfotos |
+| 33 | Hinweise unten | Einblendungen verschwanden zu schnell. | Je länger der Text, desto länger bleibt er stehen. | `speech.js rest` |
+| 34 | Symbol „Aa“ | Das kleine a war verzeichnet. | Neu gezeichnet. | Bildschirmfotos |
 
 ## Neu gebaut und getestet
 
@@ -60,7 +75,7 @@ Stand: 17. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 
 ## Hier nicht prüfbar (bitte am echten Gerät ansehen)
 
-- Echte Sprachausgabe und Mikrofon am iPhone (hier nur nachgestellt).
+- Echte Stimmen und Mikrofon am iPhone und in Windows (hier nachgestellt mit einer Stimme, die gleich lange braucht).
 - Echte Antworten von Gemini (hier nachgestellt, die Wege und Fehlermeldungen sind geprüft).
 - Das Laden von three.js und pdf.js vom CDN (im Test lokal umgeleitet) und die veröffentlichte Seite selbst.
 - Wischen vom Bildschirmrand (Zurück-Geste von Safari) und die installierte App vom Home-Bildschirm.
@@ -90,6 +105,9 @@ Voraussetzung: Node mit Playwright (`NODE_PATH` zeigt darauf) und einmalig `mkdi
 | `crawl.js` | Tippt auf jeder Seite jeden Knopf und in jedem Fenster jeden Knopf an: JS-Fehler, Überlauf, Springen |
 | `ai.js` | KI-Wege mit nachgestelltem Gemini: Foto hochladen bis Speichern, Zwischenserver, Fehlermeldungen, eigener Schlüssel, ohne KI |
 | `others.js` | Alle 6 Spiele in allen Fächern bis zum Ende, Verben-Trainer komplett, Mischen, „Alles erklären“ |
+| `speech.js` | Sprechen mit nachgestellter Stimme (`stimme.js`, spricht so lange wie eine echte): Wird jedes Wort zu Ende gesprochen? Wartet die App damit? Tempo, Mikrofon, Anruf. Teile: `lektion`, `spiele`, `rest` |
+| `hover.js` | Fährt mit der Maus an den Rand und in die Mitte von jedem Knopf und geht alles mit der Tabulatortaste durch: Bewegung, Zucken, abgeschnittene Rahmen, gekappter oder verdeckter Text. Teile: `seiten`, `faecher`, `fenster`, `lektion`, `spiele`, `rest`, dann die Größe (`1366x650`), `mobile` für Touch, `STYLE=mono`, `DARK=1` |
+| `figur.js` | Dreht und bewegt Ladore und Ladora an allen Stellen und misst, ob etwas am Rand der Zeichenfläche abgeschnitten wird |
 
 ## Test in 2 Tagen (20.12.2026)
 - Neu: Seite `#test` (test2.js), 7 Wort-Einheiten (spanisch-test.js), 5 neue Grammatik-Themen in grammar.js (basis, serestar, adj, frage, gus neu, poss mit eigenen Schritten).

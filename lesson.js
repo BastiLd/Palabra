@@ -3,8 +3,8 @@
 // Fehler kosten nichts, sie kommen nur früher wieder. Pro Runde steigt eine Karte höchstens eine Stufe.
 import { S, course, decks, deckById, deckKind, cardsOf, P, isNew, dayNo, iso, grade, acceptAlt, dropAlt, dueCards, nodes, doneOf, completeNode, nextLesson, addXp, markDone, hintOf, setHint, flush, xpToday } from './store.js';
 import { EPOCHEN } from './musik.js';
-import { confirmSheet, $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, toast, confetti, shake, bump, charBar, glowField, reduced } from './ui.js';
-import { say, stopSay, canSay, has, dictate, askJson, aiMsg } from './caps.js';
+import { confirmSheet, $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, toast, confetti, shake, bump, charBar, glowField, quietFocus, reduced } from './ui.js';
+import { say, stopSay, whenQuiet, canSay, has, dictate, askJson, aiMsg } from './caps.js';
 
 /* ---------- Text vergleichen ---------- */
 export const norm = s => String(s).toLowerCase().replace(/[¿?¡!.,;:"„“”«»()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -372,7 +372,9 @@ export function vLesson(v, ctx) {
     show();
   });
   function finish(res) {
-    if (phase !== 'answer') return; phase = 'fb'; const it = items[i]; stopSay();
+    if (phase !== 'answer') return; phase = 'fb'; const it = items[i];
+    // Bei richtiger Antwort das Wort noch einmal vorsagen, nach dem Ton. Was gerade noch gesprochen wird, darf zu Ende reden.
+    if (res.ok && res.say) say(res.say, { lang: course(it.deck.course).lang, rate: S.prefs.rate, delay: S.prefs.sound ? 340 : 80 });
     if (!res.skip) tried++;
     fx.mascot.react(res.ok ? 'happy' : 'sad'); mood(res.ok ? 'good' : 'bad');
     if (it.card) { const id = it.card.id; introduced.add(id); practiced.add(id); if (res.grade !== false) { if (!res.ok) { grade(it.card, false); failed.add(id); } else if (!res.skip && !raised.has(id) && !failed.has(id)) { grade(it.card, true); raised.add(id); } } }
@@ -391,10 +393,14 @@ export function vLesson(v, ctx) {
       ${res.sol && !res.ok ? `<p class="sol"><span class="muted">Richtig:</span> <b>${esc(res.sol)}</b></p>` : ''}
       ${res.note ? `<p>${esc(res.note)}</p>` : ''}${trans ? `<p class="muted">${esc(trans)}</p>` : ''}${expl ? `<p class="why">${ic('bulb')}<span>${esc(expl)}</span></p>` : ''}
       <div class="fb-btns">${!res.ok && res.given && it.card ? `<button class="btn ghost sm" id="mineBtn">Meine Antwort war richtig</button>` : ''}<button class="btn" id="nextBtn">Weiter</button></div>`;
-    const nb = $('#nextBtn', fb); matchMedia('(hover:hover)').matches && nb.focus({ preventScroll: true });
+    const nb = $('#nextBtn', fb); if (matchMedia('(hover:hover)').matches) quietFocus(nb);
     // Flow: war es richtig und gibt es nichts zu lesen, geht es nach einem Moment von selbst weiter
     clearTimeout(autoT); const at = i;
-    if (res.ok && !res.note && S.prefs.flow !== false) { fb.classList.add('auto'); autoT = setTimeout(() => { if (phase === 'fb' && i === at) next(); }, trans ? 1500 : 950); }
+    // Erst wenn das Wort fertig gesprochen ist, läuft der Balken im Knopf los
+    if (res.ok && !res.note && S.prefs.flow !== false) {
+      const still = () => phase === 'fb' && i === at && fb.isConnected;
+      autoT = setTimeout(() => whenQuiet().then(() => { if (!still()) return; fb.classList.add('auto'); autoT = setTimeout(() => { if (still()) next(); }, 1000); }), trans ? 1200 : 800);
+    }
     const mb = $('#mineBtn', fb);
     if (mb) mb.onclick = () => { acceptAlt(it.card, res.given); grade(it.card, true); raised.add(it.card.id); failed.delete(it.card.id); right++; xp += 2; addXp(2); $('#lx', v).textContent = xp; ctx.updHeader(true); if (items[items.length - 1].again && items[items.length - 1].card === it.card) { items.pop(); total = items.length; } const c = it.card, g = res.given; toast('Gespeichert. Diese Antwort zählt ab jetzt als richtig.', 6000, ['Rückgängig', () => { dropAlt(c, g); toast('Zurückgenommen. Die Antwort zählt nicht mehr als richtig.'); }]); next(); };
   }
@@ -570,7 +576,7 @@ const EX = {
     box.addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o || o.classList.contains('gone')) return; $$('.opt', box).forEach(x => x.classList.remove('sel')); o.classList.add('sel'); sel = +o.dataset.i; api.ready(true); });
     return {
       strong: qa, hints: () => { const hs = [() => { const wrong = $$('.opt', box).filter((o, i) => i !== a && !o.classList.contains('gone')); if (wrong.length > 1) { const w = wrong[0]; w.classList.add('gone'); if (sel === +w.dataset.i) { sel = -1; api.ready(false); } } return Promise.resolve('Eine falsche Antwort ist gestrichen.'); }]; const en = !qa && hintOf(c); if (en) hs.push('Auf Englisch: ' + en); else if (qa && c.ex) hs.push(c.ex); return hs; },
-      check: () => { const ok = sel === a; $$('.opt', box)[a].classList.add('good'); if (!ok && sel >= 0) $$('.opt', box)[sel].classList.add('wrong'); if (ok && !qa && rev) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ok, sol: ok ? '' : (rev ? solution(c.f) : c[ans]) }; }
+      check: () => { const ok = sel === a; $$('.opt', box)[a].classList.add('good'); if (!ok && sel >= 0) $$('.opt', box)[sel].classList.add('wrong'); return { ok, say: !qa && rev ? speakable(c.f) : '', sol: ok ? '' : (rev ? solution(c.f) : c[ans]) }; }
     };
   },
   choiceR(box, api, it) { return EX.choice(box, api, it, true); },
@@ -582,7 +588,7 @@ const EX = {
       if (!pick || pick.dataset.s === o.dataset.s) { pick && pick.classList.remove('sel'); pick = o; o.classList.add('sel'); if (o.dataset.s === 'l' && deckKind(it.deck) === 'lang') say(o.dataset.sayOwn, { lang, rate: S.prefs.rate }); return; }
       if (pick.dataset.k === o.dataset.k) {
         [pick, o].forEach(x => { x.classList.remove('sel'); x.classList.add('good'); setTimeout(() => x.classList.add('gone'), 260); }); sfx.ok(); left--;
-        if (!left) setTimeout(() => api.done({ ok: miss < 2, skip: false, grade: false }), 450);
+        if (!left) setTimeout(() => whenQuiet(4000).then(() => { if (box.isConnected) api.done({ ok: miss < 2, skip: false, grade: false }); }), 450);
       } else { miss++; [pick, o].forEach(x => { x.classList.remove('sel'); shake(x); }); sfx.bad(); }
       pick = null;
     });
@@ -600,7 +606,7 @@ const EX = {
     draw();
     return {
       strong: true, hints: () => ['Das erste Wort ist: ' + words[0], 'Der Satz hat ' + words.length + ' Wörter.'],
-      check: () => { const given = picked.map(k => pool.find(p => p.k === k).w).join(' '); const r = judge(given, c, { de }); if (r.ok && !de) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ...r, given: r.ok ? '' : given }; }
+      check: () => { const given = picked.map(k => pool.find(p => p.k === k).w).join(' '); const r = judge(given, c, { de }); return { ...r, say: de ? '' : speakable(c.f), given: r.ok ? '' : given }; }
     };
   },
   hear(box, api, it) {
@@ -630,7 +636,7 @@ const EX = {
     const inp = writeBox(box, api, qa || de ? (it.deck.course === 'ma' ? 'en' : it.deck.course === 'ph' ? 'ph' : 'de') : lang, 'Deine Antwort', false);
     if (it.deck.course === 'ma') inp.inputMode = 'text';
     box.insertAdjacentHTML('beforeend', cantBtn('write'));
-    return { strong: true, hints: () => de ? [iniHint(c.b), ...hintsFor(c, it.deck, 'b')] : hintsFor(c, it.deck, 'f'), check: () => { const r = judge(inp.value, c, { qa, de }); if (r.ok && !qa) say(speakable(c.f), { lang, rate: S.prefs.rate }); return { ...r, given: r.ok ? '' : inp.value }; } };
+    return { strong: true, hints: () => de ? [iniHint(c.b), ...hintsFor(c, it.deck, 'b')] : hintsFor(c, it.deck, 'f'), check: () => { const r = judge(inp.value, c, { qa, de }); return { ...r, say: qa ? '' : speakable(c.f), given: r.ok ? '' : inp.value }; } };
   },
   fix(box, api, it) {
     const lang = course(it.deck.course).lang, c = it.card;

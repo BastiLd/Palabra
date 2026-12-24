@@ -129,7 +129,8 @@ html[data-theme=dark] .btn.danger{color:#ff8b94}
 .icon-btn{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:var(--r);color:var(--ink2)}
 .icon-btn.on{background:var(--ink);color:var(--paper)}
 .row{display:flex;gap:12px;margin-top:20px}.row>*{flex:1}.row.left>*{flex:none}
-.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 7px;margin:0 -2px}
+/* Innen rundum Luft, damit Schatten und Tastatur-Rahmen in der Wischleiste nicht abgeschnitten werden */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:7px 7px 9px;margin:-5px -7px -2px}
 .chips::-webkit-scrollbar{display:none}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
 .chips.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
@@ -259,13 +260,13 @@ html[data-theme=dark] .round>svg:first-child{color:var(--acc)}
 .trail{position:absolute;inset:0;overflow:visible}
 .node{position:absolute;width:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);color:var(--on);z-index:1}
 .node .wc{transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
-.node:hover .wc{transform:rotate(-5deg) scale(1.05)}
 .n-in{position:absolute;left:0;right:0;top:0;height:var(--s);display:grid;place-items:center;font:800 26px/1 var(--fh);color:var(--u-ink)}
 .n-in svg{width:30px;height:30px;stroke-width:3}
 .node.now .n-in{font-size:38px}
 .node.todo .n-in{color:var(--ink2)}
 .node.now::before{content:"";position:absolute;left:50%;top:calc(var(--s)/2);width:calc(var(--s)*1.02);height:calc(var(--s)*1.02);margin:calc(var(--s)*-.51) 0 0 calc(var(--s)*-.51);border:2.5px dashed var(--u);border-radius:48% 52% 55% 45%/52% 47% 53% 48%;animation:spin 14s linear infinite}
-.n-lab{position:absolute;transform:translateY(-50%);max-width:146px;font:600 19px/1.05 var(--fw);color:var(--ink2);pointer-events:none;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+/* Die Schreibschrift hat hohe Bögen: oben, unten und seitlich Platz lassen, sonst werden sie gekappt */
+.n-lab{position:absolute;transform:translateY(-50%);max-width:154px;padding:5px 4px;margin:0 -4px;font:600 19px/1.1 var(--fw);color:var(--ink2);pointer-events:none;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere}
 .n-lab.l{text-align:right}
 .n-start.r{margin:-22px 0 0 -134px}.n-start.l{margin:-22px 0 0 68px}   /* neben dem Knoten, gegenüber der Figur */
 .n-start{position:absolute;margin:-88px 0 0 -34px;font:700 30px/1 var(--fw);color:var(--u-d);transform:rotate(-8deg);pointer-events:none;animation:float 2.4s ease-in-out infinite;z-index:2}
@@ -354,7 +355,8 @@ html[data-theme=dark] .n-start{color:var(--u)}
 .write.typed .field{animation:tick .16s}
 .write .field{position:relative;background:transparent;box-shadow:none;min-height:60px;padding:16px;font-size:20px}
 .write .field:focus{box-shadow:none}
-.charbar{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;margin:-6px -2px 0}
+.charbar{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:7px 7px 9px;margin:4px -7px -3px}
+.l-body>.charbar{margin-top:-11px}
 .charbar::-webkit-scrollbar{display:none}
 .key{flex:1 1 0;min-width:0;max-width:56px;height:44px;padding:0 2px;border-radius:var(--r);background:var(--card);box-shadow:0 3px 0 var(--depth);font:600 19px/1 var(--ft)}
 .key:active{transform:translateY(3px);box-shadow:none}
@@ -473,7 +475,7 @@ html[data-theme=dark] .game:nth-child(3) .g-art .i{color:#1d1a26}
 .call-set .btn{margin-top:24px}.call-set .small{margin-top:14px;text-align:center}
 .call-live{display:flex;flex-direction:column;height:var(--vvh,100dvh);padding:calc(8px + var(--sat)) 0 calc(12px + var(--sab))}
 .call-bar{display:flex;align-items:center;gap:8px}
-.call-bar .who{flex:1;min-width:0;font:600 14px/1.2 var(--ft);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.call-bar .who{flex:1;min-width:0;font:600 14px/1.2 var(--ft);color:var(--ink2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance}
 .call-bar #cTime{font-size:20px}.call-bar #cTime i{font:700 17px/1 var(--ft);font-style:normal;margin:0 1px;position:relative;top:-2px}
 body.kbd .call-live .call-stage{display:none}
 .live-dot{width:10px;height:10px;border-radius:50%;background:var(--ok);animation:pulse 1.4s ease-in-out infinite}
@@ -495,7 +497,7 @@ body.kbd .call-live .call-stage{display:none}
 .ideas{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 10px}
 .call-in{display:flex;flex-direction:column;gap:10px}
 .call-in .write .field{min-height:52px;font-size:17px;padding:13px 14px}
-.call-in .charbar{margin-top:0}
+.call-in .charbar{margin-top:-5px}
 .call-btns{display:flex;gap:10px;align-items:center}
 .call-btns #cSend{flex:1}
 .call-btns #hang,.call-btns #cSend{flex:1}
@@ -546,7 +548,7 @@ body.kbd .call-live .call-stage{display:none}
 .search{flex:1 1 190px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--card);border-radius:var(--r);box-shadow:0 3px 0 var(--depth);color:var(--ink2)}
 .search input{flex:1;min-width:0;height:48px;border:0;background:none;outline:0;font:600 16px var(--ft);color:var(--ink)}
 .search input::-webkit-search-cancel-button{-webkit-appearance:none}
-.filters{margin-bottom:16px}
+.filters{margin-bottom:14px}
 .vdeck{margin-bottom:10px;background:var(--card);border-radius:var(--r2);box-shadow:0 3px 0 var(--depth)}
 .vdeck-head{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left}
 .vdeck-head .u-t b{font-size:17px}.vdeck-head .u-t small{color:var(--ink2);opacity:1}
@@ -556,7 +558,6 @@ body.kbd .call-live .call-stage{display:none}
 .vdeck-acts{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0 8px 8px}
 .vrow{display:grid;grid-template-columns:14px 1fr 1fr;align-items:center;gap:10px;width:100%;padding:11px 8px;text-align:left;border-top:1px dashed var(--line2);font-size:15.5px;line-height:1.3;border-radius:4px}
 .vrow b{font-weight:700;overflow-wrap:anywhere}.vrow span:last-child{color:var(--ink2);overflow-wrap:anywhere}
-.vrow:hover{background:var(--card2)}
 .lvl{width:12px;height:12px;border-radius:44% 56% 52% 48%;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line2)}
 .lvl[data-l="0"],.lvl[data-l="1"]{background:var(--bad);box-shadow:none}.lvl[data-l="2"],.lvl[data-l="3"]{background:var(--sun);box-shadow:none}.lvl[data-l="4"],.lvl[data-l="5"]{background:var(--ok);box-shadow:none}
 .big-word{display:flex;align-items:center;gap:14px;margin:4px 0 8px}.big-word h2{font-size:32px;overflow-wrap:anywhere}
@@ -600,20 +601,48 @@ body.focus .toast{bottom:auto}
 .shake{animation:shake .4s}
 .sticker.squish,.node.squish{animation:none}
 .node.squish .wc{animation:squish .3s}
-[data-tilt]{transition:transform .25s ease-out;will-change:transform}
 
 /* ---------- Maus und Tastatur ---------- */
+/* Doppelklick oder Ziehen soll keine Knöpfe und Überschriften bunt markieren */
+a,button,summary,label,.tabs,.top,.l-top,.l-foot,.g-top,.ex-title,.sec,.kicker,.pairs,.opts,.tiles,.m-grid,.mem-grid,.s-word,.s-letters,.rain,.trail-box,.fb-btns,.combo{-webkit-user-select:none;user-select:none}
+a,.fcard,.b-card{-webkit-user-drag:none}
 @media (hover:hover){
   .kbd-hint{display:inline}.touch-hint{display:none}
   .opt kbd{display:grid}
-  .btn:hover:not(:disabled):not(:active){transform:translateY(-1px);box-shadow:0 calc(var(--press) + 1px) 0 var(--acc-d)}
-  .btn.ghost:hover:not(:disabled):not(:active){box-shadow:0 calc(var(--press) + 1px) 0 var(--depth)}
-  .btn.blue:hover:not(:disabled):not(:active){box-shadow:0 calc(var(--press) + 1px) 0 var(--teal-d)}
-  .btn.green:hover:not(:disabled):not(:active){box-shadow:0 calc(var(--press) + 1px) 0 var(--ok-d)}
-  .btn.red:hover:not(:disabled):not(:active){box-shadow:0 calc(var(--press) + 1px) 0 var(--bad-d)}
-  .plan a:hover,.quick a:hover,.game:hover,.opt:hover,.round:hover:not(:disabled){transform:translateY(-2px)}
-  .chip:hover:not(.on){background:var(--card2)}
 }
+/* Unter der Maus bekommen Fläche und Kante einen Hauch Farbe. Es verschiebt sich nichts: sonst rutscht der Knopf am Rand unter dem Zeiger weg und flackert.
+   Nur für echte Mäuse. Am Handy bliebe die Färbung nach dem Antippen kleben. */
+@media (hover:hover) and (pointer:fine){
+  :root{--hov:color-mix(in srgb,var(--card) 91%,var(--acc));--hov-d:color-mix(in srgb,var(--depth) 45%,var(--acc))}
+  html:not([data-style=mono]) :is(.btn:not(.ghost):not(:disabled),.main-go,.say,.mic:not(:disabled),.chip.on,.call-mic):hover:not(:active){filter:brightness(1.07) saturate(1.08)}
+  html:not([data-style=mono]) :is(.btn.ghost:not(:disabled),.chip:not(.on),.plan a,.quick a,.round:not(:disabled),.tile:not(.in),.key,.hw-row,.onb-look:not(.on)):hover:not(:active){background-color:var(--hov);box-shadow:0 var(--edge,3px) 0 var(--hov-d)}
+  html:not([data-style=mono]) :is(.game,.gtopic,.opt:not(.sel):not(.good):not(.wrong),.m-tile:not(.sel):not(.good),.onb-sub:not(.on),.onb-goal:not(.on)):hover:not(:active){background-color:var(--hov);box-shadow:0 4px 0 var(--hov-d)}
+  .btn.ghost{--edge:var(--press)}
+  .x-step.next .x-go:hover:not(:active){box-shadow:0 3px 0 var(--hov-d),inset 0 0 0 2.5px var(--acc)!important}
+  html:not([data-style=mono]) .m-card:not(.open):not(.good):hover .m-back{filter:brightness(1.08)}
+  html:not([data-style=mono]) .unit-head:hover .brush{filter:brightness(1.05) saturate(1.12)}
+  html:not([data-style=mono]) .x-banner:hover{background-color:color-mix(in srgb,var(--acc-soft) 90%,var(--acc))}
+  .node:hover .wc,.game:hover .g-art>.wc{transform:rotate(-5deg) scale(1.05)}
+  .g-art>.wc{transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+  .icon-btn:not(.on):hover,.switch button:not([aria-checked=true]):hover,.ohm-k:not(.on):hover,.peek:hover{color:var(--ink)}
+  .icon-btn:not(.on):hover,.ohm-k:not(.on):hover,.vrow:hover,.cant:hover{background-color:var(--card2)}
+  .cant:hover{color:var(--ink)}
+  .vdeck-head:hover .u-t b,.x-sheet summary:hover,.hw-t:hover b{color:var(--acc-d)}
+  html[data-theme=dark] :is(.vdeck-head:hover .u-t b,.x-sheet summary:hover,.hw-t:hover b){color:var(--acc)}
+  .link:hover,.g-back:hover{color:var(--ink)}
+  .tick:hover,.x-tick:not([aria-pressed=true]):hover{box-shadow:inset 0 0 0 2px var(--acc)}
+  .hw-row.done .tick:hover{box-shadow:none;filter:brightness(1.07)}
+  .pick-in:hover,.pick-star:not(:disabled):hover{background-color:var(--card2)}
+  .dropzone:hover{background:var(--acc-soft);border-color:var(--acc)}
+}
+/* Solange die Rückmeldung offen ist, reagieren die Antworten darunter nicht mehr auf die Maus */
+.lesson:has(+ .feedback.show) :is(.opt,.tile,.key){pointer-events:none}
+/* Tastatur: der Rahmen folgt der Form. Ein Knoten im Lernpfad ist rund, kein Kasten samt Tropfen. */
+.node:focus-visible{outline:0}
+.node:focus-visible .n-in{outline:3px solid var(--ink);outline-offset:3px;border-radius:50%}
+.hw-t:focus-visible{outline-offset:5px}
+/* „Weiter“ wird von selbst angewählt, damit Enter geht. Dafür braucht es keinen Rahmen. */
+.quiet:focus-visible{outline:0}
 
 /* ---------- PC-Ansicht ---------- */
 @media (min-width:900px){
@@ -628,8 +657,8 @@ body.focus .toast{bottom:auto}
   .tabs .brand-dot{width:19px;height:19px}
   .tabs a.desk{display:flex}
   .tabs a[data-tab]{flex-direction:row;justify-content:flex-start;gap:14px;height:50px;padding:0 14px;font:700 17px/1 var(--fh);color:var(--ink);border-radius:var(--r);z-index:1;order:2}
-  .tabs a[data-tab]:hover:not(.on){background:rgba(255,255,255,.4)}
-  html[data-theme=dark] .tabs a[data-tab]:hover:not(.on){background:rgba(255,255,255,.07)}
+  .tabs a[data-tab]{transition:background-color .15s,color .2s}
+  .tabs a[data-tab]:hover:not(.on){background:color-mix(in srgb,var(--acc) 15%,transparent);border-radius:5px 9px 6px 11px/9px 5px 11px 6px}
   .tabs a.on{color:var(--acc-ink)}
   .tabs a.on svg,html[data-theme=dark] .tabs a.on svg{transform:none;stroke:currentColor}
   .tabs .blob{left:22px;right:22px;top:0;width:auto;height:50px;border-radius:5px 9px 6px 11px/9px 5px 11px 6px;box-shadow:0 4px 0 var(--acc-d);transform-origin:center}
@@ -677,7 +706,26 @@ body.focus .toast{bottom:auto}
 @media (pointer:coarse){
   .chip{padding-top:12px;padding-bottom:12px}
   .switch button,.link,.tick,.say.sm,.avatar{position:relative}
+  .msg .say.sm,.fc-face .say.sm{position:absolute}
   .switch button::after,.link::after,.tick::after,.say.sm::after,.avatar::after{content:"";position:absolute;inset:-8px -3px}
+  .onb-alt.link::after{inset:0 -3px -8px}
+}
+/* niedrige Laptop-Fenster: Übungen rücken zusammen, damit nichts unter der Knopfleiste verschwindet */
+@media (min-width:700px) and (max-height:760px),(max-height:600px){
+  .lesson,.game-wrap{padding-top:16px}
+  .l-body{gap:13px;padding:14px 0 10px}
+  .coach .stage{width:96px;height:96px;margin-left:8px}
+  .say.big{width:78px;height:78px}.say.big svg{width:36px;height:36px}
+  .listen-row{padding:0}
+  .cant{margin-top:6px;padding:8px 14px}
+  .opt{min-height:52px}
+}
+/* rutscht doch einmal etwas unter die Knopfleiste, läuft es weich aus und wird nicht hart abgeschnitten.
+   Der Schleier hängt am Scrollen: passt alles aufs Bild, ist er gar nicht da */
+@supports (animation-timeline:scroll()){
+  .l-foot{isolation:isolate}
+  .l-foot::before{content:"";position:absolute;z-index:-1;inset:-18px -20px 0;opacity:0;pointer-events:none;background:linear-gradient(transparent,var(--paper) 24px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 20px),transparent);animation:under linear both;animation-timeline:scroll(root)}
+  @keyframes under{0%,70%{opacity:1}100%{opacity:0}}
 }
 /* niedriges Querformat (Handy quer): Seitenleiste bleibt bedienbar */
 @media (min-width:900px) and (max-height:560px){.tabs{overflow-y:auto}.tabs .side-foot{display:none}}
@@ -688,7 +736,6 @@ body.focus .toast{bottom:auto}
 #mKeyInfo:empty{display:none}
 .dir-set{margin:14px 0 6px}
 .cant{display:block;margin:18px auto 0;padding:10px 14px;font:700 13.5px/1.2 var(--fh);letter-spacing:.02em;text-transform:uppercase;color:var(--ink2);border-radius:var(--r)}
-.cant:hover{color:var(--ink);background:color-mix(in srgb,var(--card) 70%,transparent)}
 /* Neues Wort */
 .new-badge{display:inline-block;margin-bottom:6px;padding:4px 8px 3px;border-radius:4px;background:var(--acc);color:var(--acc-ink);font:800 11.5px/1 var(--fh);letter-spacing:.08em;text-transform:uppercase}
 .say-b .peek{display:block;margin-top:8px;padding:0;text-align:left;font:600 14.5px/1.35 var(--ft);color:var(--ink2);text-decoration:underline dotted;text-underline-offset:4px}
@@ -763,7 +810,7 @@ body.focus .toast{bottom:auto}
 .plan-box{background:var(--card2);border-radius:12px 14px 11px 13px;padding:14px 14px 8px;margin:6px 0 16px}
 .plan-box.off{background:none;padding:0}
 .plan-top b{display:block;font:800 16px/1.25 var(--fh)}.plan-top small{display:block;color:var(--ink2);font-size:13.5px;margin-top:3px}
-.plan-box .chips{margin-top:10px}
+.plan-box .chips{margin-top:5px}
 .plan-box .round{margin-top:6px}
 #pStop{display:block;margin:4px auto 0}
 .mix-next{margin:8px 0 18px;text-align:center}
@@ -771,7 +818,7 @@ body.focus .toast{bottom:auto}
 
 /* Flow: Weiter-Knopf füllt sich und geht von selbst weiter */
 .feedback.auto #nextBtn{position:relative;overflow:hidden}
-.feedback.auto #nextBtn::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:100%;background:currentColor;opacity:.4;transform-origin:left;animation:autoGo .95s linear forwards}
+.feedback.auto #nextBtn::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:100%;background:currentColor;opacity:.4;transform-origin:left;animation:autoGo 1s linear forwards}
 @keyframes autoGo{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .day-box{max-width:420px;margin:18px auto 4px;text-align:center}.day-box p{margin:0 0 8px;font-size:15px}
 .day-box .meter{display:block;height:8px;border-radius:5px;background:var(--depth);overflow:hidden}.day-box .meter i{display:block;height:100%;background:var(--acc);border-radius:5px}
@@ -791,7 +838,7 @@ html[data-style=mono] .ptr.ready{background:var(--ink);color:var(--paper)}
 .fig.zeit .heft{display:block;font:500 12px var(--fb,inherit);font-style:normal;color:var(--ink3)}
 
 .plan-pick>span b{font-weight:600;color:var(--ink2)}.plan-pick p{margin:2px 0 8px}
-.pick-list{display:flex;flex-direction:column;gap:6px;max-height:44vh;overflow:auto;padding:2px}
+.pick-list{display:flex;flex-direction:column;gap:6px;max-height:44vh;overflow:auto;padding:7px;margin:-5px}
 .pick-row{display:flex;align-items:stretch;gap:6px}
 .pick-in{flex:1;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line2);color:var(--ink3);transition:transform .15s,box-shadow .15s}
 .pick-in:active{transform:scale(.98)}
@@ -872,7 +919,7 @@ body.onb-on .shell,body.onb-on .tabs{visibility:hidden}
 .onb-foot{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 22px calc(16px + var(--sab))}
 .onb-alt{min-height:44px;color:var(--ink2)}
 .onb-stage{height:min(30dvh,250px);margin:0 -22px 2px}
-.onb-stage.sm{height:min(17dvh,132px)}
+.onb-stage.sm{height:min(17dvh,132px);margin-top:14px}   /* Platz zum Hüpfen, der Rahmen darüber scrollt und schneidet ab */
 .onb h1{font-size:clamp(36px,10.4vw,54px);margin-bottom:14px}
 .onb-h{font:800 clamp(29px,8.2vw,40px)/1.02 var(--fh);letter-spacing:-.03em;margin-bottom:10px;text-wrap:balance}
 .onb .kicker{margin-bottom:6px}
@@ -883,7 +930,7 @@ body.onb-on .shell,body.onb-on .tabs{visibility:hidden}
 .onb-sub:active{transform:translateY(3px);box-shadow:0 1px 0 var(--depth)}
 .onb-sub:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
 .onb-blob{position:absolute;right:-22px;top:-30px;width:98px;height:98px;z-index:-1;background:var(--t);opacity:.42;-webkit-mask:var(--wcw1,radial-gradient(circle closest-side,#000 60%,transparent)) top center/100% 134% no-repeat;mask:var(--wcw1,radial-gradient(circle closest-side,#000 60%,transparent)) top center/100% 134% no-repeat;transform:rotate(-20deg);transition:transform .55s cubic-bezier(.3,1.4,.5,1),opacity .3s}
-.onb-sub.on .onb-blob{opacity:.9;transform:rotate(25deg) scale(1.45)}
+.onb-sub.on .onb-blob{opacity:.9;transform:rotate(-8deg) scale(1.16)}
 .onb-sub b{font:800 19px/1.15 var(--fh);letter-spacing:-.01em}
 .onb-sub small{font-size:13px;line-height:1.3;color:var(--ink2);padding-right:34px}
 .onb-sub em{margin-top:auto;padding-top:6px;font:600 12px/1 var(--ft);font-style:normal;color:var(--ink2)}
@@ -932,7 +979,10 @@ body.onb-on .shell,body.onb-on .tabs{visibility:hidden}
 /* Heute: Schnellzugriffe füllen die Reihe immer aus */
 .quick a:nth-child(3){grid-column:auto}
 .quick a:last-child:nth-child(odd){grid-column:1/-1}
-@media(min-width:900px){.onb-body{min-height:min(600px,72dvh)}}
+/* Kopfzeile, Fußzeile und Ränder brauchen rund 230 px. In niedrigen Fenstern (Laptop) schob die feste Höhe sonst den Zurück-Knopf oben hinaus. */
+@media(min-width:900px){.onb-body{min-height:min(600px,calc(96dvh - 230px))}}
+@media(min-width:900px) and (max-height:720px){.onb{padding-bottom:0}.onb>*{max-width:640px}.onb-stage{height:116px}.onb-stage.sm{height:84px}.onb h1{font-size:44px}.onb .fld{margin-top:14px}
+  .onb-goals{grid-template-columns:repeat(4,1fr)}.onb-deck{height:118px}.onb-how li,.onb-tips li{padding:6px 12px}.onb-how,.onb-tips{gap:7px}.onb-foot{padding-top:6px;padding-bottom:10px}.onb-body{padding-bottom:16px}}
 /* Rundenende am Handy: Zahlen in einer Reihe und kleinere Figur, damit der Knopf „Nächste Lektion“ nicht hinter der unteren Leiste liegt */
 @media(max-width:899px){
   .end{min-height:0;justify-content:flex-start;gap:14px;padding:4px 0 12px}
@@ -950,7 +1000,7 @@ body.onb-on .shell,body.onb-on .tabs{visibility:hidden}
 .rule-card p,.tour-rule{white-space:pre-line}
 
 /* ---------- Test in 2 Tagen (test2.js) und Erklärungen dazu (grammar.js) ---------- */
-.x-tab{overflow-x:auto;margin-top:8px}
+.x-tab{overflow-x:auto;margin:1px -7px -7px;padding:7px}
 .x-tab table{width:100%;border-collapse:collapse}
 .x-tab th,.x-tab td{padding:8px 6px;text-align:left;vertical-align:top;font-size:14.5px;line-height:1.4}
 .x-tab tbody th{font:700 15px/1.35 var(--fh);color:var(--ink);width:38%}

@@ -65,7 +65,8 @@ const SHOTS = __dirname + '/shots';
     ok('Verben: Themen sind da', topics.length >= 8, topics.join(','));
     const known = {};   // gezeigte Lösungen merken: Frage -> richtige Antwort
     const qKey = () => ev(() => { const q = document.querySelector('.g-q'); return q ? q.innerText.replace(/\n+/g, ' | ') + ' # ' + document.querySelector('.ex-title').textContent.replace('Nochmal: ', '') : ''; });
-    for (const t of topics) {
+    const [pi, pn] = (process.env.PART || '0/1').split('/').map(Number);   // in Teilen starten: PART=0/3, PART=1/3, PART=2/3
+    for (const t of topics.filter((_, i) => i % pn === pi)) {
       await go('#verben'); await tap(`.gtopic[data-t="${t}"]`); await sleep(400); await screen(`Verben ${t} Tabelle`);
       ok(`Verben ${t}: Tabelle hat Inhalt`, await ev(() => document.querySelector('.g-learn').innerText.trim().length > 40));
       // Erst lernen
