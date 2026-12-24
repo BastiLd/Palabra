@@ -80,11 +80,12 @@ export async function testKey() { const s = await P.sample; if (!s) throw { code
 
 // iOS spielt Sprachausgabe nur ab, wenn die erste davon aus einer Berührung kam. Darum einmal stumm „freischalten“.
 export function unlockSpeech() {
+  if (!isIOS) audioCtx();
   if (actx && actx.state === 'suspended') actx.resume().catch(() => { });
   try { if (!('speechSynthesis' in window) || unlockSpeech.done) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); unlockSpeech.done = true; } catch { }
 }
 export function initCaps() {
-  audioMode('playback');
+  audioMode('playback'); try { window.speechSynthesis && speechSynthesis.getVoices(); } catch { }   // Stimmenliste früh laden
   document.addEventListener('pointerdown', unlockSpeech, { once: true, passive: true });
   P.sample = use('sample').then(async s => {
     if (s) aiSource = 'claude';
@@ -131,12 +132,24 @@ export function aiMsg(e) {
 }
 
 /* ---------- Vorlesen ---------- */
-let ttsOff = false, sayId = 0;
+let ttsOff = false, sayId = 0, cur = null, cutAt = -1e9, lastSound = -1e9;   // cur: was gerade gesprochen wird
+const quietW = new Set(), speakL = new Set();
 export const canSay = () => !!ns.tts || (!ttsOff && 'speechSynthesis' in window);
+export const speaking = () => !!cur;
+export const onSpeak = fn => { speakL.add(fn); return () => speakL.delete(fn); };
+function setCur(x) {
+  if (cur === x) return; if (cur && cur.btn) cur.btn.classList.remove('playing');
+  const was = !!cur; cur = x; if (x && x.btn) x.btn.classList.add('playing');
+  if (was !== !!x) speakL.forEach(f => { try { f(!!x); } catch { } });
+  if (!x) [...quietW].forEach(f => f());
+}
+// Wartet, bis der Satz fertig gesprochen ist (höchstens max ms). Alles, was von selbst weitergeht, wartet hierauf, damit kein Wort abgeschnitten wird.
+// Beginnt direkt danach schon die nächste Ansage (zum Beispiel „Nochmal anhören“), wird auch die noch abgewartet.
+export const whenQuiet = (max = 12000) => !cur ? Promise.resolve() : new Promise(res => { const end = () => { clearTimeout(t); quietW.delete(f); res(); }, f = () => setTimeout(() => { if (!cur && quietW.has(f)) end(); }, 20), t = setTimeout(end, max); quietW.add(f); });
 export function stopSay() {
-  sayId++;
+  sayId++; queued = null; setCur(null);
   try { ns.tts && ns.tts.active && ns.tts.active() && ns.tts.stop().catch(() => { }); } catch { }
-  try { window.speechSynthesis && speechSynthesis.cancel(); } catch { }
+  try { if (window.speechSynthesis) { if (speechSynthesis.speaking || speechSynthesis.pending) cutAt = performance.now(); speechSynthesis.cancel(); } } catch { }
 }
 const VOICE = { es: 'es-ES', en: 'en-GB', de: 'de-DE' };
 // Am iPhone bestimmt die „Audio-Sitzung“ die Lautstärke: nach einer Mikrofon-Aufnahme bliebe alles leise (Hörer-Modus).
@@ -154,32 +167,59 @@ export function pickVoice(lang, list) {
   const score = v => { const n = v.name + ' ' + (v.voiceURI || ''); return (BAD_V.test(v.name) ? -60 : 0) + (L(v) === full ? 20 : 0) + (/enhanced|premium|erweitert|natural|neural/i.test(n) ? 15 : 0) + (GOOD_V[lang] && GOOD_V[lang].test(v.name) ? 10 : 0) + (/siri/i.test(n) ? 6 : 0) + (/compact/i.test(n) ? -2 : 0); };
   const best = [...cand].sort((a, b) => score(b) - score(a))[0]; if (!list) voiceCache[lang] = best; return best;
 }
-export function say(text, { lang = 'es', rate = 1, btn, onend } = {}) {
-  let wasBusy = false; try { wasBusy = !!(window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)); } catch { }
-  stopSay(); const id = sayId; text = String(text || '').replace(/[_…]+/g, ' ').trim();
-  let fin = false;
-  const done = () => { if (fin) return; fin = true; btn && btn.classList.remove('playing'); onend && onend(); };
+// Grundtempo: die Stimmen reden von Haus aus so schnell wie Muttersprachler. Fremdsprachen darum deutlich langsamer.
+const TEMPO = { es: .76, en: .78, de: .84 };
+// Lange Texte in Häppchen aus ganzen Sätzen: Chrome bricht einzelne lange Ansagen nach etwa 15 Sekunden mittendrin ab
+export function sayParts(text, max = 160) {
+  if (text.length <= max) return [text];
+  const out = []; let buf = '';
+  const push = s => { if (buf && (buf + s).length > max && /\s$/.test(buf)) { out.push(buf.trim()); buf = ''; } buf += s; };
+  (text.match(/[^.!?…]+[.!?…]*\s*|[.!?…]+\s*/g) || [text]).forEach(s => { if (s.length <= max) push(s); else (s.match(/[^,;:]+[,;:]*\s*|[,;:]+\s*/g) || [s]).forEach(p => p.length <= max ? push(p) : (p.match(/\S+\s*/g) || [p]).forEach(push)); });
+  if (buf.trim()) out.push(buf.trim()); return out;
+}
+// Lautsprecher und Kopfhörer am PC schlafen nach ein paar Sekunden Stille ein und verschlucken dann den ersten Laut.
+// Ein unhörbar leiser Ton weckt sie kurz vorher auf. Am iPhone nicht nötig.
+function wake(ms) {
+  if (isIOS || performance.now() - lastSound < 4000) return 0;
+  const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return 0;
+  try { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 40; g.gain.value = .0004; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + ms / 1000); return 180; } catch { return 0; }
+}
+// delay: so lange warten, bevor es losgeht (zum Beispiel, bis der Richtig-Ton verklungen ist). onend kommt nur, wenn wirklich zu Ende gesprochen wurde.
+// soft: fällt der laufenden Ansage nicht ins Wort, sondern kommt danach dran (bei mehreren nur die neueste). Für schnelle Spiele.
+let queued = null;
+export function say(text, { lang = 'es', rate = 1, btn, onend, delay = 0, soft = false } = {}) {
+  if (soft && cur) { queued = [text, { lang, rate, btn, onend }]; return; }
+  stopSay(); const id = sayId, me = { btn }; text = String(text || '').replace(/[_…]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const done = () => { if (me.fin) return; me.fin = true; clearTimeout(me.wd); if (id !== sayId) return; lastSound = performance.now(); const q = queued; queued = null; if (cur === me) setCur(null); onend && onend(); if (q && !cur) say(...q); };
   if (!text) { done(); return; }
-  btn && btn.classList.add('playing');
+  setCur(me);
   if (ns.tts) {
-    ns.tts.speak(text.slice(0, 1900), { language: lang, rate: Math.max(.7, Math.min(1.5, rate)) }).then(done, e => {
+    const go = () => { if (id === sayId) ns.tts.speak(text.slice(0, 1900), { language: lang, rate: Math.max(.7, Math.min(1.5, rate)) }).then(done, e => {
       if (e && (e.code === 'not_granted' || e.code === 'unavailable')) { ns.tts = null; has.tts = false; ttsOff = true; emit(); }
       done();
-    });
+    }); };
+    if (delay) setTimeout(go, delay); else go();
     return;
   }
   if (ttsOff || !('speechSynthesis' in window)) { done(); return; }
   try {
     audioMode('playback');
     // Kurze Wörter („la“, „el día“) noch etwas langsamer, sonst sind sie vorbei, bevor man hinhört
-    const short = text.split(/\s+/).length <= 2, u = new SpeechSynthesisUtterance(text), full = VOICE[lang] || lang;
-    u.lang = full; u.volume = 1; u.pitch = 1; u.rate = Math.max(.45, Math.min(1.2, rate * .82 * (short ? .9 : 1)));
-    const v = pickVoice(lang); if (v) { u.voice = v; u.lang = v.lang.replace('_', '-'); }
-    u.onend = u.onerror = () => done();
-    setTimeout(done, 3000 + text.length * 140);
-    // Direkt nach einem Abbruch verschluckt Safari den Anfang: kurz warten, bis die alte Ausgabe wirklich weg ist
-    const go = () => { if (id !== sayId) return done(); try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch { done(); } };
-    if (wasBusy) setTimeout(go, 90); else go();
+    const short = text.split(' ').length <= 2, v = pickVoice(lang), r = Math.max(.45, Math.min(1.1, rate * (TEMPO[lang] || .8) * (short ? .92 : 1)));
+    const parts = sayParts(text), est = 2500 + text.length * 95 / r + parts.length * 500; let left = parts.length;
+    // me.us hält die Ansagen fest: Chrome räumt sie sonst manchmal weg, bevor sie sich fertig melden
+    me.us = parts.map(p => {
+      const u = new SpeechSynthesisUtterance(p); u.lang = VOICE[lang] || lang; u.volume = 1; u.pitch = 1; u.rate = r;
+      if (v) { u.voice = v; u.lang = v.lang.replace('_', '-'); }
+      let over = false; u.onend = u.onerror = () => { if (over) return; over = true; if (!--left) done(); }; return u;
+    });
+    // Notausgang, falls sich die Stimme nie fertig meldet. Solange sie noch redet, wird gewartet.
+    const watch = (ms, n) => { me.wd = setTimeout(() => { if (me.fin || id !== sayId) return; if (n < 6 && speechSynthesis.speaking) watch(est / 5, n + 1); else done(); }, ms); };
+    // Direkt nach einem Abbruch verschluckt der Browser den Anfang: kurz warten, bis die alte Ausgabe wirklich weg ist
+    const pause = Math.max(delay, cutAt + 130 - performance.now(), wake(est + 500));
+    const go = () => { if (id !== sayId) return; try { speechSynthesis.resume(); me.us.forEach(u => speechSynthesis.speak(u)); } catch { done(); } };
+    watch(est + pause, 0);
+    if (pause > 0) setTimeout(go, pause); else go();
   } catch { done(); }
 }
 
@@ -219,10 +259,10 @@ function recEngine(fire) {
         const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [], t0 = performance.now();
         let spoke = false, last = t0, floor = 0, nf = 0, done = false;
         const lang = o.language || 'es';
-        const finish = async () => {
+        const finish = async drop => {
           if (done) return; done = true; cur = null;
           try { proc.disconnect(); src.disconnect(); } catch { } stream.getTracks().forEach(t => t.stop()); audioMode('playback');
-          if (!spoke) { fire('s', { state: 'idle' }); return; }
+          if (!spoke || drop) { fire('s', { state: 'idle' }); return; }
           fire('p', { text: '…' });
           try {
             const s = ns.sample; if (!s || aiSource !== 'gemini') throw { code: 'unavailable' };
@@ -236,15 +276,17 @@ function recEngine(fire) {
           if (done) return; const d = ev.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
           let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i]; const rms = Math.sqrt(sum / (d.length / 4)), now = performance.now();
           if (now - t0 < 350) { floor += rms; nf++; return; }
-          const thr = Math.max(.012, (nf ? floor / nf : 0) * 3);
+          const thr = Math.max(.012, Math.min(.05, (nf ? floor / nf : 0) * 3));   // Deckel: wer sofort losredet, macht sonst sich selbst zum „Grundrauschen“
           if (rms > thr) { spoke = true; last = now; }
-          if ((spoke && now - last > 1200) || (!spoke && now - t0 > 8000) || now - t0 > 15000) finish();
+          // Beim Überlegen mitten im Satz nicht abwürgen: erst nach zwei Sekunden Stille ist Schluss
+          if ((spoke && now - last > 2000) || (!spoke && now - t0 > 10000) || now - t0 > 30000) finish();
         };
         src.connect(proc); proc.connect(ctx.destination);
         cur = { finish }; fire('s', { state: 'listening' }); res();
       });
     },
     stop() { cur && cur.finish(); return Promise.resolve(); },
+    cancel() { cur && cur.finish(true); return Promise.resolve(); },
   };
 }
 function webEngine(fire) {
@@ -255,21 +297,24 @@ function webEngine(fire) {
     start(o = {}) {
       return new Promise((res, rej) => {
         try { rec && rec.abort(); } catch { }
-        const r = rec = new SR(); let why = '', got = false, lastPart = '';
-        r.lang = LANGS[o.language] || o.language || 'es-ES'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-        r.onstart = () => { fire('s', { state: 'listening' }); res(); };
+        const r = rec = new SR(); let why = '', got = false, lastPart = '', quiet = 0;
+        // Am PC hören wir durch und beenden selbst nach zwei Sekunden Stille. Sonst schneidet Chrome bei der ersten kleinen Denkpause ab.
+        const cont = !/Android/i.test(navigator.userAgent) && !isIOS, hush = ms => { if (!cont) return; clearTimeout(quiet); quiet = setTimeout(() => { try { r.stop(); } catch { } }, ms); };
+        r.lang = LANGS[o.language] || o.language || 'es-ES'; r.interimResults = true; r.continuous = cont; r.maxAlternatives = 1;
+        r.onstart = () => { hush(10000); fire('s', { state: 'listening' }); res(); };
         r.onresult = ev => {
-          let part = '';
-          for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) { got = true; fire('f', { text: x[0].transcript }); } else part += x[0].transcript; }
+          let part = ''; hush(2000);
+          for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) { got = true; lastPart = ''; fire('f', { text: x[0].transcript }); } else part += x[0].transcript; }
           if (part) { lastPart = part; fire('p', { text: part }); }
         };
         r.onerror = ev => { why = ev.error === 'not-allowed' ? 'not_granted' : ev.error === 'language-not-supported' ? 'unavailable' : ev.error === 'no-speech' || ev.error === 'aborted' ? '' : 'web_failed'; };
-        r.onend = () => { if (rec === r) rec = null; if (!got && lastPart.trim()) { got = true; why = ''; fire('f', { text: lastPart.trim() }); } fire('s', { state: 'idle', reason: why || undefined, web: true, got }); };
+        r.onend = () => { clearTimeout(quiet); if (rec === r) rec = null; if (lastPart.trim()) { got = true; fire('f', { text: lastPart.trim() }); } if (got) why = ''; fire('s', { state: 'idle', reason: why || undefined, web: true, got }); };
         fire('s', { state: 'starting' });
         try { r.start(); } catch { rej({ code: 'upstream_error' }); }
       });
     },
     stop() { try { rec && rec.stop(); } catch { } return Promise.resolve(); },
+    cancel() { try { rec && rec.abort(); } catch { } return Promise.resolve(); },
   };
 }
 // Ein Diktat-Objekt mit derselben Form wie das von Claude
@@ -289,6 +334,7 @@ function webDictation() {
     available: () => !!web || useRec(),
     start(o = {}) { opts = o; audioCtx(); engine = (preferRec || !web) && useRec() ? rec : web || (useRec() ? rec : null); if (!engine) return Promise.reject({ code: 'unavailable' }); return engine.start(o); },
     stop() { return engine ? engine.stop() : Promise.resolve(); },
+    cancel() { return engine ? engine.cancel() : Promise.resolve(); },
   };
 }
 
@@ -302,7 +348,8 @@ export function dictate({ lang, onPartial, onFinal, onState } = {}) {
       onState && onState('idle', (e && e.code) || 'upstream_error');
     });
   } catch { onState && onState('idle', 'upstream_error'); }
-  return { stop: () => { try { return d.stop().catch(() => { }); } catch { return Promise.resolve(); } }, off: () => { offs.forEach(f => { try { f(); } catch { } }); offs = []; } };
+  // cancel verwirft die Aufnahme, stop wertet sie aus
+  return { cancel: () => { try { return (d.cancel ? d.cancel() : d.stop()).catch(() => { }); } catch { return Promise.resolve(); } }, stop: () => { try { return d.stop().catch(() => { }); } catch { return Promise.resolve(); } }, off: () => { offs.forEach(f => { try { f(); } catch { } }); offs = []; } };
 }
 
 /* ---------- Speicher über Geräte hinweg ---------- */

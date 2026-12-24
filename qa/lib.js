@@ -1,5 +1,5 @@
 // Gemeinsame Helfer: statischer Server + Browser mit lokal umgeleitetem CDN
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFileSync } = require('child_process');
 const { chromium, devices } = require('playwright');
 const ROOT = process.env.APP_ROOT || path.resolve(__dirname, '..'), CDN = process.env.QA_CDN || path.join(__dirname, 'cdn', 'node_modules');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -13,6 +13,16 @@ function serve(port = 0) {
     }).listen(port, '127.0.0.1', () => res(s));
   });
 }
+// Echte Schriften: einmal von Google geladen und in qa/cdn/fonts abgelegt. Ohne sie misst man Ersatzschriften und übersieht abgeschnittene Texte.
+const FONTS = path.join(__dirname, 'cdn', 'fonts');
+function font(url) {
+  const f = path.join(FONTS, crypto.createHash('md5').update(url).digest('hex'));
+  if (!fs.existsSync(f)) {
+    fs.mkdirSync(FONTS, { recursive: true });
+    try { execFileSync('curl', ['-fsS', '--max-time', '30', '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', '-o', f + '.tmp', url]); fs.renameSync(f + '.tmp', f); } catch { return null; }
+  }
+  return fs.readFileSync(f);
+}
 async function open({ mobile = true, dark = false, state = null, extra = {}, init = null } = {}) {
   const server = await serve(); const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -23,6 +33,10 @@ async function open({ mobile = true, dark = false, state = null, extra = {}, ini
     const f = m && path.join(CDN, m[1], m[2]);
     if (f && fs.existsSync(f)) route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });
     else route.fulfill({ status: 404, body: 'nf' });
+  });
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, route => {
+    const u = route.request().url(), body = font(u); if (!body) return route.abort();
+    route.fulfill({ status: 200, contentType: /googleapis/.test(u) ? 'text/css; charset=utf-8' : 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body });
   });
   if (process.env.LITE) await context.route(/\/(mascot|bg)\.js/, r => r.abort());
   if (state) await context.addInitScript(s => { for (const k in s) if (localStorage.getItem(k) == null) localStorage.setItem(k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k])); }, state);

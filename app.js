@@ -1,7 +1,7 @@
 // palabra: persönliche Lern-App. Diese Datei verbindet alles: Start, Navigation, Startseite, Lernpfad, Vokabeln, Profil.
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
-import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
-import { initCaps, has, onCaps, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL, sharedAi } from './caps.js';
+import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, reduced } from './ui.js';
+import { initCaps, has, onCaps, onSpeak, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL, sharedAi } from './caps.js';
 import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, planSel, planCards, PLAN_SKIP, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
 import { vGames, GAMES } from './games.js';
@@ -15,7 +15,7 @@ import { initPullToRefresh } from './ptr.js';
 import { startOnboarding, onboardingOpen } from './onboard.js';
 
 const view = $('#view'), root = document.documentElement;
-initCaps(); initSheet(); initMicro(); initPullToRefresh();
+initCaps(); onSpeak(on => fx.mascot.talk(on)); initSheet(); initMicro(); initPullToRefresh();
 
 /* ---------- Figuren und Hintergrund nachladen ---------- */
 // Klappt das Nachladen nicht (z. B. offline), bleiben gezeichnete Figuren und der Rest läuft weiter.
@@ -101,7 +101,7 @@ function render(top) {
   routes[name](view, ctx, name);
   if (nav) { view.classList.add('rise'); [...view.children].forEach((c, i) => c.style.setProperty('--d', i)); }
   const st = $('[data-mascot]', view); if (st && !onboardingOpen()) fx.mascot.mount(st);
-  fadeEdges(view); updSync();
+  updSync();
   scrollTo({ top: keepY, behavior: 'instant' });
   moveBlob(); mood(moodFor(name)); updHeader();
 }
@@ -234,7 +234,7 @@ function vHome(v) {
   </section>
   ${cid === 'es' ? (() => { const ti = testInfo(); return `<a class="x-banner x-home" href="#test">${ic('flame')}<span><b>Test in 2 Tagen${ti.started ? ` · Tag ${Math.min(ti.day, 3)}` : ''}</b><small>${ti.started ? `${ti.done} von ${ti.total} Schritten geschafft. Hier geht es weiter.` : 'Familie, Personen, ser/estar, gustar, Fragewörter: alles erklärt, mit Probetest'}</small></span>${ic('back', 'chev')}</a>`; })() : ''}
   <div class="cols"><div class="col-a">
-  ${gi ? `<section class="card goal" data-tilt>
+  ${gi ? `<section class="card goal">
     <div class="goal-top"><div><p class="label">Dein Ziel</p><h2>${esc(goal.title)}</h2><p class="muted">${esc(fmtDate(goal.date))}</p><button class="link" data-goal="${esc(goal.id)}">Termin ändern</button></div>
       <button class="count" data-goal="${esc(goal.id)}" aria-label="Noch ${gi.days} ${gi.days === 1 ? 'Tag' : 'Tage'}, Termin ändern"><b class="dot-num">${gi.days}</b><span>${gi.days === 1 ? 'Tag' : 'Tage'}</span></button></div>
     <div class="meter big" role="img" aria-label="${gi.sure} von ${gi.words} Wörtern gelernt"><i style="width:${Math.max(gi.words ? gi.sure / gi.words * 100 : 0, 1.5)}%"></i></div>
@@ -319,7 +319,9 @@ function goalSheet(g) {
 const PAL = [['#ff5fa2', '#d93d80', '#1d1a26'], ['#3cc3e0', '#1590ad', '#1d1a26'], ['#ffc233', '#e09a00', '#1d1a26'], ['#a48bff', '#6a49d8', '#1d1a26'], ['#3fcf9a', '#1c9a6b', '#1d1a26'], ['#ff8a6b', '#dd5636', '#1d1a26']];   // Farbe, getrockneter Rand, Schrift darauf
 const hashN = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 9973; };
 const openUnits = new Set(); let openInit = '', pathStay = false;
-const preview = (d, n) => n.k === 'lesson' ? d.cards.slice(n.a, n.b).slice(0, 2).map(c => solution(c.f)).join(' · ') : n.k === 'review' ? 'Wiederholung' : 'Test';
+// Bei Fragen reicht die erste, sauber am Wortende gekürzt
+const cutWords = (t, n) => t.length <= n ? t : t.slice(0, n + 1).replace(/[\s,;:(–-]*\s\S*$/, '') + ' …';
+const preview = (d, n) => n.k === 'lesson' ? deckKind(d) === 'qa' ? cutWords(d.cards[n.a].f, 46) : d.cards.slice(n.a, n.b).slice(0, 2).map(c => solution(c.f).split(' / ')[0]).join('\u00a0· ') : n.k === 'review' ? 'Wiederholung' : 'Test';
 function vPath(v) {
   const c = course(), cid = c.id, ds = decks(cid), nx = nextLesson(cid), mono = S.prefs.style === 'mono', st = stats(cid);
   if (openInit !== cid) { openUnits.clear(); if (nx) openUnits.add(nx.deck.id); else if (ds[0]) openUnits.add(ds[0].id); openInit = cid; }

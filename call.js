@@ -2,7 +2,7 @@
 // Tippen und Vorschläge gehen immer auch.
 import { S, course, addXp, markDone, flush } from './store.js';
 import { $, $$, esc, ic, fx, mood, sfx, toast, charBar, glowField, confetti, reduced } from './ui.js';
-import { has, onCaps, askJson, aiMsg, say, stopSay, canSay, dictate, unlockSpeech, aiSource } from './caps.js';
+import { has, onCaps, askJson, aiMsg, say, stopSay, speaking, whenQuiet, canSay, dictate, unlockSpeech, aiSource } from './caps.js';
 import { CALL_SCENES, CALL_DEMO } from './data.js';
 
 const LN = { es: 'Spanisch', en: 'Englisch' };
@@ -34,7 +34,7 @@ export function vCall(v, ctx) {
     const sc = (CALL_SCENES[callLang] || CALL_SCENES.es).find(s => s[0] === scene), demo = has.sample !== true;
     document.body.classList.add('focus'); mood('call'); live = true; v.onclick = null;
     v.innerHTML = `<div class="call-live">
-      <div class="call-bar"><a class="icon-btn" href="#heute" aria-label="Anruf verlassen">${ic('x')}</a><span class="live-dot" aria-hidden="true"></span><b class="dot-num" id="cTime">0<i>:</i>00</b><span class="who">Ladora · ${demo ? (callLang === 'en' ? 'Beispiel im Café' : 'Beispielgespräch im Café') : esc(sc[1])}</span><button class="icon-btn ${S.prefs.captions ? 'on' : ''}" id="capBtn" aria-pressed="${!!S.prefs.captions}" aria-label="Übersetzung ein oder aus">${ic('captions')}</button></div>
+      <div class="call-bar"><a class="icon-btn" href="#heute" aria-label="Anruf verlassen">${ic('x')}</a><span class="live-dot" aria-hidden="true"></span><b class="dot-num" id="cTime">0<i>:</i>00</b><span class="who">Ladora · ${demo ? 'Beispiel im Café' : esc(sc[1])}</span><button class="icon-btn ${S.prefs.captions ? 'on' : ''}" id="capBtn" aria-pressed="${!!S.prefs.captions}" aria-label="Übersetzung ein oder aus">${ic('captions')}</button></div>
       <div class="stage call-stage" data-mascot="ladora" aria-hidden="true"></div>
       <div class="chat ${S.prefs.captions ? '' : 'nocap'}" id="chat" aria-live="polite"></div>
       <p class="call-state" id="cState" aria-live="polite"></p><div class="ideas" id="ideas"></div>
@@ -50,21 +50,21 @@ export function vCall(v, ctx) {
     const scroll = () => chat.scrollTo({ top: chat.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
     const enable = on => { waiting = !on; inp.disabled = !on; send.disabled = !on || !inp.value.trim(); if (micB) micB.disabled = !on; };
     function bubble(who, html) { const d = document.createElement('div'); d.className = 'msg ' + who; d.innerHTML = html; chat.appendChild(d); scroll(); setTimeout(scroll, 380); return d; }
-    function aiSays(r) {
+    let after = null;
+    function aiSays(r, last) {
       const text = String(r.reply || '').slice(0, 400), de = String(r.de || '').slice(0, 400);
       const b = bubble('ai', `<p>${esc(text)}</p>${de ? `<small class="cap">${esc(de)}</small>` : ''}${canSay() ? `<button class="say sm" data-say="${esc(text)}" data-lang="${callLang}" aria-label="Nochmal anhören">${ic('speaker')}</button>` : ''}`);
       if (r.fix && lastMe && String(r.fix).trim() && String(r.fix).trim().toLowerCase() !== lastMe.dataset.t.toLowerCase()) { lastMe.insertAdjacentHTML('beforeend', `<small class="fix">${ic('bulb')}<span>Besser: <b>${esc(r.fix)}</b>${r.why ? ' ' + esc(r.why) : ''}</span></small>`); if (!fixes.some(f => f.fix === String(r.fix))) fixes.push({ fix: String(r.fix), why: String(r.why || '') }); }
       const list = (Array.isArray(r.ideas) ? r.ideas : []).filter(x => typeof x === 'string' && x.trim()).slice(0, 3);
       ideas.innerHTML = list.map(x => `<button class="chip idea">${esc(x)}</button>`).join('');
-      const after = () => { fx.mascot.talk(false, 'ladora'); if (live && !waiting && hands && micB && !mic) setTimeout(() => { if (live && !waiting && !mic) listen(); }, 250); else if (live && !waiting) state(micB ? 'Tippe aufs Mikro und antworte.' : ''); };
+      after = () => { fx.mascot.talk(false, 'ladora'); if (last) { setTimeout(() => whenQuiet().then(() => live && end()), 1200); return; } if (live && !waiting && hands && micB && !mic) setTimeout(() => { if (live && !waiting && !mic && !speaking()) listen(); }, 350); else if (live && !waiting) state(micB ? 'Tippe aufs Mikro und antworte.' : ''); };
       enable(true); state(canSay() ? 'Ladora spricht …' : '');
-      fx.mascot.talk(true, 'ladora'); say(text, { lang: callLang, rate: S.prefs.rate, onend: after });
-      if (!canSay()) setTimeout(after, 1600);
+      fx.mascot.talk(true, 'ladora'); if (canSay()) say(text, { lang: callLang, rate: S.prefs.rate, onend: after }); else setTimeout(after, last ? 3200 : 1600);
       if (!micB && matchMedia('(hover:hover)').matches) inp.focus({ preventScroll: true });
     }
     async function turn() {
       enable(false); ideas.innerHTML = ''; state(''); const dots = bubble('ai typing', '<i></i><i></i><i></i>'); fx.mascot.react('nod', 'ladora');
-      if (demo) { const D = CALL_DEMO[callLang] || CALL_DEMO.es; await new Promise(r => setTimeout(r, 900)); if (!live) return; dots.remove(); const line = D[step]; step += 2; if (!line) return end(); const nextMe = D[step - 1]; if (!nextMe) hands = false; aiSays({ reply: line.t, de: line.de, ideas: nextMe ? nextMe.opts : [] }); if (!nextMe) setTimeout(() => live && end(), 3200); return; }
+      if (demo) { const D = CALL_DEMO[callLang] || CALL_DEMO.es; await new Promise(r => setTimeout(r, 900)); if (!live) return; dots.remove(); const line = D[step]; step += 2; if (!line) return end(); const nextMe = D[step - 1]; if (!nextMe) hands = false; aiSays({ reply: line.t, de: line.de, ideas: nextMe ? nextMe.opts : [] }, !nextMe); return; }
       ctrl = new AbortController(); const my = ctrl;
       try {
         const r = await askJson(hist, { modelTier: 'quick', cache: false, signal: my.signal }); if (!live || my.signal.aborted) return;
@@ -78,7 +78,7 @@ export function vCall(v, ctx) {
       }
     }
     function sendMe(text) {
-      text = String(text || '').trim().slice(0, 300); if (!text || waiting) return; stopSay(); fx.mascot.talk(false, 'ladora'); if (mic) { mic.off(); mic.stop(); mic = null; micB && micB.classList.remove('rec'); } state('');
+      text = String(text || '').trim().slice(0, 300); if (!text || waiting) return; stopSay(); fx.mascot.talk(false, 'ladora'); dropMic(); state('');
       lastMe = bubble('me', `<p>${esc(text)}</p>`); lastMe.dataset.t = text; inp.value = ''; inp.dispatchEvent(new Event('input')); turns++; addXp(2); ctx.updHeader(true); sfx.tap();
       if (!demo) hist.push({ role: 'user', content: text });
       if (!demo && turns >= 12) return end();
@@ -95,18 +95,25 @@ export function vCall(v, ctx) {
       $('#again', v).onclick = lobby;
     }
     inp.addEventListener('input', () => { send.disabled = waiting || !inp.value.trim(); });
-    inp.addEventListener('focus', () => { if (mic) { mic.off(); mic.stop(); mic = null; micB.classList.remove('rec'); state(''); } hands = false; });
+    inp.addEventListener('focus', () => { if (mic) { dropMic(); state(''); } hands = false; });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendMe(inp.value); } });
     send.onclick = () => sendMe(inp.value);
     ideas.addEventListener('click', e => { const i = e.target.closest('.idea'); if (i) sendMe(i.textContent); });
     $('#hang', v).onclick = end;
     $('.call-bar .icon-btn', v).addEventListener('click', e => { if (turns) { e.preventDefault(); end(); } });   // nach den ersten Antworten zeigt auch das Kreuz die Zusammenfassung
     $('#capBtn', v).onclick = e => { S.prefs.captions = !S.prefs.captions; chat.classList.toggle('nocap', !S.prefs.captions); e.currentTarget.classList.toggle('on', S.prefs.captions); e.currentTarget.setAttribute('aria-pressed', String(S.prefs.captions)); };
+    const dropMic = () => { if (!mic) return; mic.off(); mic.cancel(); mic = null; micB && micB.classList.remove('rec'); };
+    // „Nochmal anhören“ im Gespräch: Mikrofon so lange zu, sonst hört die App sich selbst. Danach geht es normal weiter.
+    const replay = e => {
+      const b = e.target.closest && e.target.closest('#chat [data-say]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+      dropMic(); if (!waiting) state('Ladora spricht …'); fx.mascot.talk(true, 'ladora'); say(b.dataset.say, { lang: callLang, rate: S.prefs.rate * .92, btn: b, onend: () => after && after() });
+    };
+    addEventListener('click', replay, true); ctx.cleanup(() => removeEventListener('click', replay, true));
     // Zuhören: startet nach Ladoras Satz von selbst, oder per Tipp aufs Mikro. Ein Tipp während des Zuhörens schickt ab.
     function listen() {
       if (!micB || mic || waiting || !live) return; stopSay(); fx.mascot.talk(false, 'ladora'); let got = '';
       state('Ich höre zu …');
-      mic = dictate({ lang: callLang, onPartial: t => { inp.value = (got + ' ' + t).trim(); state('Ich höre zu …'); }, onFinal: t => { got = (got + ' ' + t).trim(); inp.value = got; inp.dispatchEvent(new Event('input')); },
+      mic = dictate({ lang: callLang, onPartial: t => { if (t === '…') { state('Einen Moment, ich schreibe mit …'); return; } inp.value = (got + ' ' + t).trim(); state('Ich höre zu …'); }, onFinal: t => { got = (got + ' ' + t).trim(); inp.value = got; inp.dispatchEvent(new Event('input')); },
         onState: (st, why) => {
           micB.classList.toggle('rec', st === 'listening' || st === 'starting');
           if (st !== 'idle') return; mic && mic.off(); mic = null;

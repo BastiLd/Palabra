@@ -9,10 +9,21 @@ bot() { local tag="$1-$2-${3:-mobile}${PART:+-teil${PART%/*}}${STYLE:+-$STYLE}";
 # Ohne LITE: mit Maskottchen und Hintergrund (WebGL), so wie am echten Gerät
 t seiten node screens.js & t karten node data.js & t onboarding node onb.js & wait
 STYLE=mono t seiten-mono node screens.js shots/mono & DARK=1 t seiten-dunkel node screens.js shots/dunkel & bot de nodes mobile & wait
+t figur node figur.js aquarell 0/2 & t figur-2 node figur.js aquarell 1/2 & t figur-mono node figur.js mono 0/2 & t figur-mono-2 node figur.js mono 1/2 & wait
 export LITE=1
+# Sprechen: redet die Stimme aus, wartet das Mikrofon Denkpausen ab, geht nichts zu schnell weiter?
+t sprechen-lektion node speech.js lektion & t sprechen-spiele node speech.js spiele & t sprechen-rest node speech.js rest & wait
+# Maus und Tastatur auf jedem Knopf: Markierungen, abgeschnittener oder verdeckter Text
+h() { t "hover-$1-${STYLE:-aquarell}${DARK:+-dunkel}-$2${3:+-$3}" node hover.js "$@"; }
+h seiten 1440x900 & STYLE=mono h seiten 1280x640 & DARK=1 h seiten 1024x700 & STYLE=mono DARK=1 h seiten 1920x1080 & wait
+h lektion 1366x650 & STYLE=mono h lektion 1440x900 & h lektion 430x932 mobile & h faecher 1440x900 & wait
+h fenster 1366x650 & STYLE=mono h fenster 1440x900 & h spiele 1366x650 & STYLE=mono h spiele 1024x700 & wait
+h rest 1280x640 & STYLE=mono h rest 1440x900 & h rest 393x760 mobile & h seiten 430x932 mobile & wait
+STYLE=mono h seiten 430x932 mobile & h fenster 430x932 mobile & wait
 t gesten node gestures.js & t gesten-klein node gestures.js 360x640 & t ki-upload node ai.js & t mischen node others.js mix & wait
-t verben node others.js gram & t erklaeren node others.js tour & t spiele node others.js games & t springen node scroll.js mobile 1 aquarell,mono es,ph & wait
-t durchklicken node crawl.js mobile es,ph & t springen-pc node scroll.js desktop 1 aquarell es,ph & PART=0/2 bot es nodes mobile & PART=1/2 bot es nodes mobile & wait
+PART=0/3 t verben node others.js gram & PART=1/3 t verben-2 node others.js gram & PART=2/3 t verben-3 node others.js gram & t erklaeren node others.js tour & wait
+t spiele node others.js games & t springen node scroll.js mobile 1 aquarell,mono es,ph & t durchklicken node crawl.js mobile es & t durchklicken-ph node crawl.js mobile ph & wait
+t springen-pc node scroll.js desktop 1 aquarell es,ph & PART=0/2 bot es nodes mobile & PART=1/2 bot es nodes mobile & wait
 bot en nodes mobile & bot ph nodes mobile & bot mu nodes mobile & bot bw nodes mobile & wait
 bot ma nodes mobile & bot es kinds mobile & bot en kinds mobile & bot ph kinds mobile & wait
 t test2 node test2.js mobile aquarell & bot es test2 mobile & bot es plan mobile & bot bw plan mobile & bot mu kinds mobile & bot de kinds mobile & wait

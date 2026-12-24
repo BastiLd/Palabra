@@ -33,11 +33,15 @@ export const sfx = {
 };
 export const buzz = n => { try { navigator.vibrate && navigator.vibrate(n); } catch { } };
 
+// Wählt einen Knopf an, damit Enter ihn auslöst, aber ohne sichtbaren Rahmen. Wer mit Tab wandert, sieht den Rahmen danach wieder.
+export function quietFocus(b) { b.classList.add('quiet'); b.addEventListener('blur', () => b.classList.remove('quiet'), { once: true }); b.focus({ preventScroll: true }); }
+
 /* ---------- Toast ---------- */
 let tt;
 // Kurze Meldung. Mit act = [Beschriftung, Funktion] bekommt sie einen Knopf, zum Beispiel zum Rückgängigmachen.
 export function toast(msg, ms = 2800, act = null) {
-  const t = $('#toast'); if (!t || !msg) return; t.textContent = msg; t.classList.toggle('has-act', !!act);
+  const t = $('#toast'); if (!t || !msg) return; ms = Math.max(ms, 1700 + String(msg).length * 60);   // lange Sätze bleiben länger stehen
+  t.textContent = msg; t.classList.toggle('has-act', !!act);
   if (act) { const b = document.createElement('button'); b.textContent = act[0]; b.onclick = () => { t.classList.remove('show'); act[1](); }; t.appendChild(b); }
   t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), act ? Math.max(ms, 6000) : ms);
 }
@@ -117,21 +121,6 @@ export function initMicro() {
   // jeder Fingertipp hinterlässt einen kleinen Wassertropfen im Hintergrund
   document.addEventListener('pointerdown', e => { if (!e.target.closest('input,textarea')) splash(e.clientX, e.clientY, !!e.target.closest('.btn.big,.node,.main-go')); }, { passive: true });
   document.addEventListener('animationend', e => e.target.classList && e.target.classList.remove('squish', 'pop', 'shake'));
-  if (matchMedia('(hover:hover)').matches && !reduced) {
-    document.addEventListener('pointermove', e => {
-      const el = e.target.closest && e.target.closest('[data-tilt]'); $$('[data-tilt].tilting').forEach(t => { if (t !== el) { t.style.transform = ''; t.classList.remove('tilting'); } });
-      if (!el) return; const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      el.classList.add('tilting'); el.style.transform = `perspective(700px) rotateY(${x * 7}deg) rotateX(${-y * 7}deg) translateY(-2px)`;
-    });
-  }
-}
-// Chips-Leisten bekommen nur dann einen Auslauf am Rand, wenn wirklich etwas abgeschnitten ist
-export function fadeEdges(root = document) {
-  $$('.chips', root).forEach(c => {
-    const upd = () => { const more = c.scrollWidth - c.clientWidth > 4; c.classList.toggle('more-r', more && c.scrollLeft + c.clientWidth < c.scrollWidth - 4); c.classList.toggle('more-l', more && c.scrollLeft > 4); };
-    if (!c._fe) { c._fe = true; c.addEventListener('scroll', upd, { passive: true }); new ResizeObserver(upd).observe(c); }
-    upd();
-  });
 }
 // Leiste mit Sonderzeichen über dem Schreibfeld
 const CHARS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'], de: ['ä', 'ö', 'ü', 'ß'], en: [], ph: ['·', '/', 'Ω', 'V', 'A', 'ä', 'ö', 'ü'] };

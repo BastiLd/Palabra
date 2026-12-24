@@ -90,8 +90,9 @@ html[data-style=mono] .tick svg{width:14px;height:14px;stroke-width:2}
 html[data-style=mono] .hw-row.done .tick{background:var(--ink);color:var(--paper)}
 html[data-style=mono] .quick{gap:0;border-top:1px solid var(--line)}
 html[data-style=mono] .quick a{background:none;box-shadow:none;border-radius:0;padding:18px 0;border-bottom:1px solid var(--line)}
-html[data-style=mono] .quick a:first-child{border-right:1px solid var(--line);padding-right:16px}
-html[data-style=mono] .quick a:last-child{padding-left:16px}
+html[data-style=mono] .quick a:nth-child(odd){border-right:1px solid var(--line);padding-right:16px}
+html[data-style=mono] .quick a:nth-child(even){padding-left:16px}
+html[data-style=mono] .quick a:last-child:nth-child(odd){border-right:0}
 html[data-style=mono] .quick svg{color:var(--ink);width:20px;height:20px;margin-bottom:12px}
 html[data-style=mono] .field{background:none;box-shadow:inset 0 -1px 0 var(--line2);border-radius:0;padding-left:0;padding-right:0;font-weight:400}
 html[data-style=mono] .field:focus{box-shadow:inset 0 -1.5px 0 var(--ink)}
@@ -117,7 +118,7 @@ html[data-style=mono] .unit-body{padding:0 0 22px 36px}
 .tl-row{position:relative;display:grid;grid-template-columns:10px 104px 1fr auto;align-items:center;gap:14px;width:100%;padding:10px 0;text-align:left;font-size:14.5px}
 .tl-row .dot{width:10px;height:10px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink3);position:relative;z-index:1}
 .tl-row b{font-weight:500}
-.tl-row span{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-row span{color:var(--ink2);line-height:1.35;overflow-wrap:break-word;text-wrap:pretty}
 .tl-row em{font:500 11.5px/1 var(--fn);font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:var(--ink2)}
 .tl-row em svg{width:15px;height:15px;display:block}
 .tl .done .dot{background:var(--ink);box-shadow:none}
@@ -246,15 +247,19 @@ html[data-style=mono] .mascot-fallback circle:not(.mf-eye):not(.mf-bow){fill:var
 html[data-style=mono] .mascot-fallback path:not(.mf-leg):not(.mf-bow){stroke:var(--ink)}
 html[data-style=mono] .n-lab,html[data-style=mono] .n-start{font-family:var(--ft)}
 
-@media (hover:hover){
-  html[data-style=mono] .btn:hover:not(:disabled):not(:active){transform:none;box-shadow:none;opacity:.82}
-  html[data-style=mono] .btn.ghost:hover:not(:disabled):not(:active){box-shadow:inset 0 0 0 1px var(--ink);opacity:1}
-  html[data-style=mono] .plan a:hover,html[data-style=mono] .quick a:hover,html[data-style=mono] .game:hover,html[data-style=mono] .opt:hover,html[data-style=mono] .round:hover:not(:disabled){transform:none}
-  html[data-style=mono] .plan a:hover b,html[data-style=mono] .game:hover b,html[data-style=mono] .tl-row:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-  html[data-style=mono] .opt:hover:not(.good){box-shadow:inset 0 0 0 1px var(--ink)}
-  html[data-style=mono] .chip:hover:not(.on){background:none;box-shadow:inset 0 0 0 1px var(--ink)}
-  html[data-style=mono] .vrow:hover{background:none}
+@media (hover:hover) and (pointer:fine){
+  html[data-style=mono] :is(.btn:not(.ghost):not(:disabled),.main-go,.mic:not(:disabled),.chip.on):hover:not(:active){opacity:.82}
+  html[data-style=mono] :is(.btn.ghost:not(:disabled),.chip:not(.on),.opt:not(.good):not(.wrong):not(.sel),.tile:not(.in),.key,.m-tile:not(.good):not(.sel),.say,.pick-in):hover{box-shadow:inset 0 0 0 1px var(--ink)}
+  html[data-style=mono] .gtopic:hover{border-color:var(--ink)}
+  html[data-style=mono] :is(.plan a,.quick a,.game,.round:not(:disabled),.tl-row,.hw-t,.vdeck-head,.unit-head,.gtopic,.x-banner):hover b:not(.u-pr b){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:inherit}
+  html[data-style=mono] .hw-row.done .hw-t:hover b{text-decoration:line-through!important}
+  html[data-style=mono] .vrow:hover{background:none}html[data-style=mono] .vrow:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+  html[data-style=mono] .m-card:not(.open):not(.good):hover .m-back{background:var(--line2)}
+  html[data-style=mono] .game:hover .g-art>.wc{transform:none}
 }
+/* Tastatur-Rahmen: in Zeilen ohne eigenen Rand etwas Abstand zum Inhalt */
+html[data-style=mono] :is(.plan a,.quick a,.game,.round,.tl-row,.unit-head,.vdeck-head,.vrow):focus-visible{outline-width:2px;outline-offset:4px}
+html[data-style=mono] :focus-visible{outline-width:2px}
 @media (min-width:900px){
   html[data-style=mono] .tabs{border-top:0;border-right:1px solid var(--line);padding:34px 26px}
   html[data-style=mono] .tabs a[data-tab]{font-weight:400;font-size:15px;height:42px;padding:0 4px;color:var(--ink2)}

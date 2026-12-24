@@ -1,7 +1,7 @@
 // Sechs kurze Spiele mit den eigenen Wörtern. Gespielt wird mit allem, was schon gelernt ist, und mit der Einheit, die gerade dran ist.
 import { S, course, decks, deckKind, cardsOf, isNew, nextLesson, addXp, markDone, betterScore, touch, flush } from './store.js';
 import { $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, confetti, shake, bump, splash, reduced } from './ui.js';
-import { say, stopSay, canSay } from './caps.js';
+import { say, stopSay, whenQuiet, canSay } from './caps.js';
 import { solution, speakable } from './lesson.js';
 import { blot, blobPath, dripPath } from './tex.js';
 
@@ -40,6 +40,8 @@ export function vGames(v, ctx, name) {
     box: $('#gb', v), hud: $('#hud', v), cards: cs, alive: () => !dead,
     every: (fn, ms) => { const t = setInterval(() => { if (!dead) fn(); }, ms); timers.add(t); return t; },
     later: (fn, ms) => { const t = setTimeout(() => { if (!dead) fn(); }, ms); timers.add(t); return t; },
+    // Weiter, sobald mindestens ms vergangen sind und das letzte Wort fertig gesprochen ist
+    quiet: (fn, ms) => api.later(() => whenQuiet(5000).then(() => { if (!dead) fn(); }), ms),
     stop: t => { clearInterval(t); clearTimeout(t); timers.delete(t); },
     on: (type, fn) => { addEventListener(type, fn); offs.push(() => removeEventListener(type, fn)); },
     end: (score, line) => {
@@ -62,7 +64,7 @@ function hub(v) {
   const c = course(), nx = nextLesson(c.id), n = pool(4).length;
   v.innerHTML = `<section class="page-head"><p class="kicker long">${n >= 4 ? `Gespielt wird mit ${nx ? '„' + esc(nx.deck.title) + '“ und allem, was du schon kannst' : 'allem, was du schon kannst'}` : 'Für diesen Kurs fehlen noch Wörter'}</p><h1>Spie<span class="swash">le</span></h1></section>
     ${c.id === 'es' ? `<a class="game gram-tile" href="#verben" style="--u:#43c6c0;--u-d:#21857f"><span class="g-art">${blot(97, { size: 92, color: '#43c6c0', edge: '#21857f', ink: 'currentColor' })}${ic('abc')}</span><span class="g-t"><b>Verben &amp; Grammatik</b><small>tengo, tienes … soy, estoy … mi, su … me gusta</small><em>Konjugieren, ausfüllen, üben</em></span></a>` : ''}
-    <div class="games">${GAMES.map((g, i) => { const b = S.best[g.id]; return `<a class="game" href="#${g.id}" data-tilt style="--u:${g.col[0]};--u-d:${g.col[1]}"><span class="g-art">${blot(31 + i * 7, { size: 92, color: g.col[0], edge: g.col[1], ink: 'currentColor' })}${ic(g.icon)}</span><span class="g-t"><b>${g.name}</b><small>${g.sub}</small><em>${b == null ? 'Noch kein Rekord' : (g.lower ? 'Bestwert ' : 'Rekord ') + fmtScore(g, b)}</em></span></a>`; }).join('')}</div>`;
+    <div class="games">${GAMES.map((g, i) => { const b = S.best[g.id]; return `<a class="game" href="#${g.id}" style="--u:${g.col[0]};--u-d:${g.col[1]}"><span class="g-art">${blot(31 + i * 7, { size: 92, color: g.col[0], edge: g.col[1], ink: 'currentColor' })}${ic(g.icon)}</span><span class="g-t"><b>${g.name}</b><small>${g.sub}</small><em>${b == null ? 'Noch kein Rekord' : (g.lower ? 'Bestwert ' : 'Rekord ') + fmtScore(g, b)}</em></span></a>`; }).join('')}</div>`;
 }
 
 const RUN = {
@@ -72,7 +74,7 @@ const RUN = {
     let t = 0, pick = null, left = cs.length, pen = 0; const lang = course().lang;
     api.hud.innerHTML = `<b class="dot-num" id="gt">0,0</b>`;
     api.box.innerHTML = `<p class="g-hint">Tippe ein Wort und dann seine Bedeutung.</p><div class="m-grid">${tiles.map((x, i) => `<button class="mem m-tile ${x.s}" data-i="${i}"><span>${esc(x.t)}</span></button>`).join('')}</div>`;
-    const t0 = performance.now(); api.every(() => { t = (performance.now() - t0) / 1000 + pen; $('#gt').textContent = t.toFixed(1).replace('.', ','); }, 100);
+    const t0 = performance.now(), clock = api.every(() => { t = (performance.now() - t0) / 1000 + pen; $('#gt').textContent = t.toFixed(1).replace('.', ','); }, 100);
     api.box.addEventListener('click', e => {
       const b = e.target.closest('.m-tile'); if (!b || b.classList.contains('gone')) return; const x = tiles[+b.dataset.i];
       if (!pick) { pick = b; b.classList.add('sel'); return; }
@@ -81,8 +83,9 @@ const RUN = {
       if (x.k === y.k && x.s !== y.s) {
         [b, pick].forEach(el => { el.classList.remove('sel'); el.classList.add('good'); setTimeout(() => el.classList.add('gone'), 240); }); sfx.ok(); buzz(12); left--;
         const r = b.getBoundingClientRect(); splash(r.left + r.width / 2, r.top + r.height / 2, true);
-        if (x.c && !x.c.qa && canSay()) say(speakable(x.c.f), { lang, rate: 1.1 });
-        if (!left) api.later(() => api.end(Math.round(t * 10) / 10, pen ? `Mit ${pen / 2} ${pen === 2 ? 'Fehlgriff' : 'Fehlgriffen'}. Jeder kostet zwei Sekunden.` : 'Ohne einen einzigen Fehlgriff!'), 450);
+        if (!left) { api.stop(clock); t = (performance.now() - t0) / 1000 + pen; $('#gt').textContent = t.toFixed(1).replace('.', ','); }
+        if (x.c && !x.c.qa && canSay()) say(speakable(x.c.f), { lang, rate: S.prefs.rate, delay: S.prefs.sound ? 260 : 0, soft: true });
+        if (!left) api.quiet(() => api.end(Math.round(t * 10) / 10, pen ? `Mit ${pen / 2} ${pen === 2 ? 'Fehlgriff' : 'Fehlgriffen'}. Jeder kostet zwei Sekunden.` : 'Ohne einen einzigen Fehlgriff!'), 450);
       } else { [b, pick].forEach(el => { el.classList.remove('sel'); shake(el); }); sfx.bad(); pen += 2; bump($('#gt')); }
       pick = null;
     });
@@ -153,11 +156,11 @@ const RUN = {
       const b = e.target.closest('.m-card'); if (!b || b.classList.contains('good')) return;
       if (miss) { const was = miss.includes(b); closeMiss(); if (was) return; }   // wer schnell weitertippt, muss nicht warten
       if (b.classList.contains('open')) return;
-      b.classList.add('open'); sfx.flip(); open.push(b); const x = tiles[+b.dataset.i]; if (x.s === 'f' && x.c && !x.c.qa && canSay()) say(speakable(x.c.f), { lang });
+      b.classList.add('open'); sfx.flip(); open.push(b); const x = tiles[+b.dataset.i]; if (x.s === 'f' && x.c && !x.c.qa && canSay()) say(speakable(x.c.f), { lang, rate: S.prefs.rate, delay: 80, soft: true });
       if (open.length < 2) return;
       moves++; $('#gs').textContent = moves; const [a, c] = open, A = tiles[+a.dataset.i], C = tiles[+c.dataset.i]; open = [];
-      if (A.k === C.k) { api.later(() => { [a, c].forEach(el => el.classList.add('good')); sfx.ok(); buzz(12); const r = c.getBoundingClientRect(); splash(r.left + r.width / 2, r.top + r.height / 2, true); }, 300); left--; if (!left) api.later(() => api.end(moves, moves <= cs.length + 2 ? 'Fast perfekt gemerkt!' : `Alle ${cs.length} Paare gefunden.`), 900); }
-      else { miss = [a, c]; missT = api.later(closeMiss, 1100); }
+      if (A.k === C.k) { api.later(() => { [a, c].forEach(el => el.classList.add('good')); sfx.ok(); buzz(12); const r = c.getBoundingClientRect(); splash(r.left + r.width / 2, r.top + r.height / 2, true); }, 300); left--; if (!left) api.quiet(() => api.end(moves, moves <= cs.length + 2 ? 'Fast perfekt gemerkt!' : `Alle ${cs.length} Paare gefunden.`), 900); }
+      else { miss = [a, c]; missT = api.later(closeMiss, 1500); }
     });
   },
   /* Buchstabensalat */
@@ -176,7 +179,7 @@ const RUN = {
       if (!cur || btn.classList.contains('used')) return; const want = [...cur.w][pos];
       if (btn.dataset.l.toLowerCase() === want.toLowerCase()) {
         btn.classList.add('used'); const slot = $$('.s-slots i', api.box)[pos]; slot.textContent = want; slot.classList.add('on'); pos++; sfx.key();
-        if (pos >= [...cur.w].length) { const pts = Math.max(2, 10 - errs * 2); score += pts; $('#gs').textContent = score; bump($('#gs')); sfx.ok(); buzz(12); if (!cur.c.qa && canSay()) say(speakable(cur.c.f), { lang }); $('.s-word', api.box).classList.add('done'); cur = null; api.later(() => { n++; if (n >= words.length) api.end(score, `${words.length} Wörter sortiert.`); else show(); }, 900); }
+        if (pos >= [...cur.w].length) { const pts = Math.max(2, 10 - errs * 2); score += pts; $('#gs').textContent = score; bump($('#gs')); sfx.ok(); buzz(12); if (!cur.c.qa && canSay()) say(speakable(cur.c.f), { lang, rate: S.prefs.rate, delay: S.prefs.sound ? 300 : 0 }); $('.s-word', api.box).classList.add('done'); cur = null; api.quiet(() => { n++; if (n >= words.length) api.end(score, `${words.length} Wörter sortiert.`); else show(); }, 1100); }
       } else { errs++; shake(btn); sfx.bad(); buzz(20); }
     }
     api.box.addEventListener('click', e => { const b = e.target.closest('.s-key'); if (b) tap(b); });
@@ -192,13 +195,13 @@ const RUN = {
       const opts = shuffle([cur, ...shuffle(cs.filter(c => c.id !== cur.id)).slice(0, 3)]);
       api.box.innerHTML = `<p class="g-hint">${voice ? 'Hör genau hin. Was bedeutet das?' : 'Das Wort blitzt kurz auf. Was ist die Übersetzung?'}</p><div class="h-stage">${voice ? `<button class="say big" id="hp" aria-label="Nochmal anhören">${ic('speaker')}</button>` : `<b class="h-flash" id="hf">${esc(Q(cur))}</b>`}</div><div class="opts two">${opts.map((o, i) => `<button class="opt" data-k="${esc(o.id)}"><kbd>${i + 1}</kbd><span>${esc(voice ? o.b : A(o))}</span></button>`).join('')}</div>`;
       if (voice) { const p = $('#hp'); p.onclick = () => say(speakable(cur.f), { lang, rate: S.prefs.rate, btn: p }); api.later(() => { if (p.isConnected) say(speakable(cur.f), { lang, rate: S.prefs.rate, btn: p }); }, 350); }
-      else api.later(() => { const f = $('#hf'); f && f.classList.add('hide'); }, 1100);
+      else api.later(() => { const f = $('#hf'); f && f.classList.add('hide'); }, 1800);
     }
     api.box.addEventListener('click', e => {
       const o = e.target.closest('.opt'); if (!o || lock || !cur) return; lock = true; const ok = o.dataset.k === cur.id;
       $$('.opt', api.box).forEach(x => { if (x.dataset.k === cur.id) x.classList.add('good'); }); if (!ok) { o.classList.add('wrong'); shake(o); sfx.bad(); } else { score += 10; $('#gs').textContent = score; bump($('#gs')); sfx.ok(); buzz(10); }
       const f = $('#hf'); if (f) { f.classList.remove('hide'); }
-      api.later(() => { n++; if (n >= rounds.length) api.end(score, `${score / 10} von ${rounds.length} richtig verstanden.`); else show(); }, ok ? 650 : 1500);
+      api.quiet(() => { n++; if (n >= rounds.length) api.end(score, `${score / 10} von ${rounds.length} richtig verstanden.`); else show(); }, ok ? 1100 : 2400);
     });
     api.on('keydown', e => { if (/^[1-4]$/.test(e.key)) { const o = $$('.opt', api.box)[+e.key - 1]; o && o.click(); } });
     show();

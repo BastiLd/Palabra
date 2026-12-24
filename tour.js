@@ -88,7 +88,7 @@ export function vTour(v, ctx) {
         const good = b.dataset.o === sl.c.b; box.querySelectorAll('.opt').forEach(o => { if (o.dataset.o === sl.c.b) o.classList.add('good'); else o.disabled = true; }); if (!good) b.classList.add('wrong');
         good ? (sfx.ok(), buzz(12), fx.mascot && fx.mascot.react && fx.mascot.react('happy')) : (sfx.bad(), buzz([30, 40, 30]));
         $('#tRes', box).className = 'g-res ' + (good ? 'good' : 'bad'); $('#tRes', box).textContent = good ? 'Richtig!' : `Richtig ist: ${sl.c.b}`;
-        timer = setTimeout(() => { if (my === token && playing) next(); }, good ? 1100 : 2600);
+        timer = setTimeout(() => { if (my === token && playing) next(); }, good ? 1600 : 3600);
       };
       delete box.dataset.done; box.scrollTop = 0; scrollTo(0, 0);
       if (canSay() && playing) say(sl.c.f, { lang: 'de', rate: S.prefs.rate });
@@ -96,10 +96,10 @@ export function vTour(v, ctx) {
     }
     box.onclick = null; scrollTo(0, 0);
     if (!playing) return;
-    const after = () => { if (my !== token || !playing) return; timer = setTimeout(() => { if (my === token && playing) next(); }, sl.k === 'intro' ? 1100 : 750); };
+    const after = () => { if (my !== token || !playing) return; timer = setTimeout(() => { if (my === token && playing) next(); }, sl.k === 'intro' ? 1500 : 1100); };
     const read = () => { if (my !== token || !playing) return; if (sl.k === 'card') $('.tour-card', box).classList.remove('hide'); if (canSay()) say(sl.text, { lang: 'de', rate: S.prefs.rate, onend: after }); else timer = setTimeout(after, Math.max(2500, sl.text.length * 70)); };
     if (sl.k !== 'card') return read();
-    const think = () => { if (my === token && playing) timer = setTimeout(read, 1800); };
+    const think = () => { if (my === token && playing) timer = setTimeout(read, 2200); };
     if (canSay()) say(sl.q, { lang: 'de', rate: S.prefs.rate, onend: think }); else timer = setTimeout(think, Math.max(1500, sl.q.length * 70));
   }
   function end() {

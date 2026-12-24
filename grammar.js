@@ -2,7 +2,7 @@
 // Possessivbegleiter und gustar. Inhalte aus der Lernunterlage Lektion 1–3.
 // Jedes Thema: Tabelle ansehen und anhören, Tabelle selbst ausfüllen, Schnell-Übung mit Tippen.
 import { S, addXp, markDone, flush } from './store.js';
-import { $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, toast, confetti, shake, bump, charBar, glowField } from './ui.js';
+import { $, $$, esc, ic, shuffle, fx, mood, sfx, buzz, toast, confetti, shake, bump, charBar, glowField, quietFocus } from './ui.js';
 import { say, stopSay, canSay } from './caps.js';
 
 /* ---------- Inhalte ---------- */
@@ -573,7 +573,7 @@ export function vGram(v, ctx) {
     $('#gX', v).onclick = () => ret ? goRet() : open(id);
     const fb = (good, st, note) => { const res = $('#gRes', box); res.className = 'g-res ' + (good ? 'good' : 'bad'); res.innerHTML = good ? `${ic('check')}<span>${esc(note || 'Richtig!')}${st.why && note !== st.why && /Ausnahme|Akzent|Achtung/.test(st.why) ? ' · ' + esc(st.why) : ''}</span>` : `<span>Richtig ist: <b>${esc(st.show || st.a)}</b>${st.why ? '<br>' + esc(st.why) : ''}</span>${st.say ? sayBtn(st.say) : ''}`; };
     const done = (good, st) => {
-      if (good) { sfx.ok(); buzz(12); addXp(1); box.classList.add('g-good'); setTimeout(() => box.classList.remove('g-good'), 500); if (st.say) say(st.say, { lang: 'es', rate: S.prefs.rate }); }
+      if (good) { sfx.ok(); buzz(12); addXp(1); box.classList.add('g-good'); setTimeout(() => box.classList.remove('g-good'), 500); if (st.say) say(st.say, { lang: 'es', rate: S.prefs.rate, delay: S.prefs.sound ? 340 : 0 }); }
       else { sfx.bad(); buzz([30, 40, 30]); shake(box); wrong++; if (!st.again) steps.push({ ...st, again: true, hint: false }); }
       phase = 'done'; ok.disabled = false; ok.textContent = 'Weiter'; hint.disabled = true; ctx.updHeader(true);
     };
@@ -600,8 +600,8 @@ export function vGram(v, ctx) {
     }
     ok.onclick = () => {
       const st = steps[i];
-      if (phase === 'done') { i++; if (i >= steps.length) return end(); return show(); }
-      if (st.k === 'type') { const inp = $('#gIn', box), r = check(inp.value, st); inp.disabled = true; fb(r.ok, st, r.note); done(r.ok, st); ok.focus({ preventScroll: true }); }
+      if (phase === 'done') { if (st.k === 'info') stopSay(); i++; if (i >= steps.length) return end(); return show(); }
+      if (st.k === 'type') { const inp = $('#gIn', box), r = check(inp.value, st); inp.disabled = true; fb(r.ok, st, r.note); done(r.ok, st); quietFocus(ok); }
     };
     hint.onclick = () => { const st = steps[i]; if (st.k !== 'type') return; const res = $('#gRes', box), n = Math.max(2, Math.ceil(st.show.length / 2)); res.className = 'g-res'; res.innerHTML = `Beginnt mit <b>${esc(st.show.slice(0, n))}</b>…${st.why ? '<br>' + esc(st.why) : ''}`; };
     function end() {
@@ -640,9 +640,9 @@ export function vGram(v, ctx) {
       const it = list[i], inp = $('#gIn', box), res = $('#gRes', box);
       if (phase === 'done') { i++; if (i >= list.length) return end(); return show(); }
       const r = check(inp.value, it);
-      if (r.ok) { if (!tries) { right++; if (!it.again) first++; } addXp(1); $('#gxp', v).textContent = right; bump($('#gxp', v)); sfx.ok(); buzz(12); box.classList.add('g-good'); setTimeout(() => box.classList.remove('g-good'), 500); res.innerHTML = `${ic('check')}<span>${r.note ? esc(r.note) : 'Richtig!'}</span>`; res.className = 'g-res good'; if (it.say) say(it.say, { lang: it.de ? 'de' : 'es', rate: S.prefs.rate }); }
+      if (r.ok) { if (!tries) { right++; if (!it.again) first++; } addXp(1); $('#gxp', v).textContent = right; bump($('#gxp', v)); sfx.ok(); buzz(12); box.classList.add('g-good'); setTimeout(() => box.classList.remove('g-good'), 500); res.innerHTML = `${ic('check')}<span>${r.note ? esc(r.note) : 'Richtig!'}</span>`; res.className = 'g-res good'; if (it.say) say(it.say, { lang: it.de ? 'de' : 'es', rate: S.prefs.rate, delay: S.prefs.sound ? 340 : 0 }); }
       else { tries++; sfx.bad(); buzz([30, 40, 30]); shake(box); res.innerHTML = `<span>Richtig ist: <b>${esc(it.show)}</b>${r.note ? ' · ' + esc(r.note) : ''}${it.why ? '<br>' + esc(it.why) : ''}</span>${it.say && !it.de ? sayBtn(it.say) : ''}`; res.className = 'g-res bad'; if (!it.again) list.push({ ...it, again: true }); }
-      phase = 'done'; inp.disabled = true; ok.disabled = false; ok.textContent = 'Weiter'; hint.disabled = true; ok.focus({ preventScroll: true });
+      phase = 'done'; inp.disabled = true; ok.disabled = false; ok.textContent = 'Weiter'; hint.disabled = true; quietFocus(ok);
       ctx.updHeader(true);
     };
     hint.onclick = () => { const it = list[i], s = it.show, n = Math.max(1, Math.ceil(s.length / 3)); const res = $('#gRes', box); res.className = 'g-res'; res.textContent = 'Beginnt mit: ' + s.slice(0, n) + '…'; tries++; };

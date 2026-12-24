@@ -4,7 +4,7 @@ const fs = require('fs'); const out = __dirname + '/onb-shots'; fs.mkdirSync(out
   for (const [name, o] of [['m', { mobile: true }], ['s', { mobile: true, extra: { viewport: { width: 360, height: 640 } } }], ['d', { mobile: false }]]) {
     const { page, base, errors, close } = await open(o);
     await page.goto(base); await page.waitForSelector('.onb', { timeout: 8000 }); await page.waitForTimeout(1800);
-    const shot = async n => { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/${name}-${n}.png` }); const ov = await page.evaluate(() => { const b = document.querySelector('.onb-body'); return { scroll: b.scrollHeight - b.clientHeight, w: document.documentElement.scrollWidth - innerWidth }; }); console.log(name, n, JSON.stringify(ov)); };
+    const shot = async n => { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/${name}-${n}.png` }); const ov = await page.evaluate(() => { const b = document.querySelector('.onb-body'); return { scroll: b.scrollHeight - b.clientHeight, w: document.documentElement.scrollWidth - Math.min(innerWidth, screen.width) }; }); console.log(name, n, JSON.stringify(ov)); };
     await shot('1-hallo');
     await page.fill('#obName', 'Mia'); await page.click('.onb-next'); await shot('2-fach');
     await page.click('.onb-sub[data-c=ph]'); await shot('2b-fach-physik');
