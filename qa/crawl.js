@@ -20,6 +20,8 @@ let acts = 0;
     await page.goto(base + '#heute').catch(() => { }); await ev(([s, c]) => { localStorage.clear(); const o = JSON.parse(s['palabra.v3']); o.prefs.course = c; localStorage.setItem('palabra.v3', JSON.stringify(o)); }, [STATE, course]);
     await page.goto(base + '?x=' + Math.random().toString(36).slice(2) + '#' + route); await sleep(900);
   };
+  // Warten, bis das Fenster wirklich zu ist und der Lernpfad zur aktuellen Lektion gefahren ist
+  const ready = async route => { await sleep(route === 'pfad' ? 1000 : 420); await page.waitForFunction(() => getComputedStyle(document.querySelector('#sheet')).visibility === 'hidden', null, { timeout: 3000 }).catch(() => { }); };
   const snap = () => ev(() => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k).length])));
   const LIST = 'button, a[href], [role=button], label.checkl, label.dropzone, summary, .chip, .vrow, .node';
   const items = scope => ev(([scope, LIST]) => { const root = document.querySelector(scope); if (!root) return []; const seen = {}, out = []; [...root.querySelectorAll(LIST)].forEach((el, idx) => {
@@ -54,7 +56,7 @@ let acts = 0;
     log(`${course} #${route}: ${its.length} Knöpfe`); await shot(`${course}-${route}`);
     let dirty = false;
     for (const it of its) {
-      if (dirty) { await fresh(course, route); dirty = false; } else { await ev(h => { if (location.hash !== h) location.hash = h; else dispatchEvent(new Event('hashchange')); }, '#' + route); await sleep(420); }
+      if (dirty) { await fresh(course, route); dirty = false; } else { await ev(h => { if (location.hash !== h) location.hash = h; else dispatchEvent(new Event('hashchange')); }, '#' + route); await ready(route); }
       const where = `${course} #${route}`; const r = await act('#view', it, where); if (!r) continue;
       if (r.s1.sheet) {
         await shot(`${course}-${route}-fenster-${r.s1.sheetT || it.label}`);
@@ -63,7 +65,7 @@ let acts = 0;
         const inner = (await items('#sheetBody')).slice(0, 14);
         for (const jt of inner) {
           // Ausgangslage wiederherstellen und das Fenster erneut öffnen
-          if ((await snap()) !== base0) await fresh(course, route); else { await ev(async h => { (await import('./ui.js')).closeSheet(); if (location.hash !== h) location.hash = h; else dispatchEvent(new Event('hashchange')); }, '#' + route); await sleep(420); }
+          if ((await snap()) !== base0) await fresh(course, route); else { await ev(async h => { (await import('./ui.js')).closeSheet(); if (location.hash !== h) location.hash = h; else dispatchEvent(new Event('hashchange')); }, '#' + route); await ready(route); }
           const r1 = await act('#view', it, where); if (!r1 || !r1.s1.sheet) break; await sleep(150);
           const r2 = await act('#sheetBody', jt, `${where} › ${r.s1.sheetT || it.label}`); if (!r2) continue;
           if (r2.s1.sheet && r2.s1.sheetT !== r.s1.sheetT) await shot(`${course}-${route}-fenster2-${r2.s1.sheetT}`);

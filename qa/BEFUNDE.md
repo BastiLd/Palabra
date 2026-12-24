@@ -50,6 +50,7 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 42 | Knopf genau an der Kante gedrückt | Der Knopf sinkt beim Drücken ein, der Zeiger lag dann daneben und der Druck zählte nicht. | Der Druck zählt, wenn er auf dem Knopf begonnen hat und dort endet, wo der Knopf vorher war. | `motion.js kante` |
 | 43 | „Test in 2 Tagen“ | Nach dem Abhaken eines Schritts sprang die Seite nach oben. | Die Seite bleibt, wo sie ist, nur Geändertes bewegt sich. | `test2.js`, `motion.js ruhe` |
 | 44 | Pflichtfelder | Fehlte im Fenster ein Titel oder ein Datum, kam nur eine Meldung. Welches Feld gemeint war, sah man nicht. | Das Feld schüttelt sich und bekommt den Cursor. | `crawl.js` |
+| 45 | Startseite am Handy | Die Bühne der Figuren lag 10 px über dem Banner „Test in 2 Tagen“. Ein Tipp auf den oberen Rand des Banners zählte nicht. | Das Banner liegt oben. | `hover.js seiten` |
 
 ## Neu gebaut und getestet
 

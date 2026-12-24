@@ -50,7 +50,7 @@ export function draw(svg, ms = 420, delay = 0) {
 // Behälter: hier treten die Kinder einzeln ein. Alles andere tritt als Ganzes ein.
 const GROUP = ['#view', '#sheetBody', '#vlist', '#gb', '#lb', '#gBox', '#tBox', '.hero', '.hello', '.page-head', 'section.block', '.cols', '.col-a', '.col-b', '.plan', '.quick', '.hw', '.games', '.gtopics', '.path', '.unit-body', '.trail-box', '.tl', '.vdeck-body', '.tools', '.rounds',
   '.lesson', '.l-body', '.l-foot', '.chips', '.opts', '.pairs', '.pairs .col', '.tiles', '.listen-row', '.charbar', '.game-wrap', '.g-body', '.m-grid', '.mem-grid', '.s-word', '.s-letters', '.ideas', '.end', '.end-btns', '.stats', '.stats-row', '.up-grid', '.up-side', '.rv',
-  '.call-lobby', '.call-live', '.call-btns', '.chat', '.hints', '.g-run', '.g-learn', '.g-acts', '.x-day', '.x-list', '.t-grid', '.t-ends', '.x-ends', '.x-ex', '.tour-start', '.tour-body', '.row', '.fb-btns', '.pick-list', '.plan-pick', '.words', '.self', '.deck-btns', '.scan', '.stat-row', '.set', '.feedback .in'].join(',');
+  '.call-lobby', '.call-live', '.call-btns', '.chat', '.hints', '.g-run', '#gd', '.g-res', '.g-learn', '.g-acts', '.x-day', '.x-list', '.t-grid', '.t-ends', '.x-ends', '.x-ex', '.tour-start', '.tour-body', '.row', '.fb-btns', '.pick-list', '.plan-pick', '.words', '.self', '.deck-btns', '.scan', '.stat-row', '.set', '.feedback .in'].join(',');
 // Karten, die selbst eintreten und deren Inhalt danach noch einmal nachrieselt
 const NEST = '.unit.open,.vdeck.open';
 const SKIP = '.feedback,.sticker,.drop,.puddle,.fcard,script,style,.tip,.ring,.dab,.ptr,.toast,.scan-line,#confetti';
@@ -84,12 +84,13 @@ function enter(el, delay = 0, quick = false) {
   return as.filter(Boolean);
 }
 // Was unter dem Bildrand liegt, wartet und tritt erst beim Hinscrollen ein
-const waiting = new WeakMap(); let io = null;
+const waiting = new WeakMap(); let io = null, speed = 0, lastY = 0, lastT = 0;   // speed: Pixel je Millisekunde beim Scrollen
 function later(el) {
   const wait = enter(el); if (!wait.length) return; wait.forEach(a => a.pause()); waiting.set(el, wait);
   io = io || new IntersectionObserver(es => {
     es.filter(e => e.isIntersecting).sort((p, q) => p.boundingClientRect.top - q.boundingClientRect.top || p.boundingClientRect.left - q.boundingClientRect.left).forEach((e, i) => {
       io.unobserve(e.target); const as = waiting.get(e.target); if (!as) return; waiting.delete(e.target); const d = Math.min(i * 34, 260);
+      if (speed > 2.2 && performance.now() - lastT < 120) { as.forEach(x => x.finish()); return; }   // Wer schnell durchscrollt, soll keine leeren Karten sehen
       as.forEach(x => { try { x.effect.updateTiming({ delay: d }); } catch { } x.play(); }); lively(e.target, d);
     });
   }, { rootMargin: '0px 0px -18px 0px' });
@@ -340,6 +341,8 @@ function changed(ms) {
     }
     const t = m.type === 'characterData' ? m.target.parentElement : m.target; if (!t || !t.closest) continue; const h = t.closest(HOP); if (h) { hopNumber(h); continue; }
     if (quiet || m.type !== 'childList' || t.closest(SILENT)) continue;
+    // Ein Knopf bekommt ein anderes Symbol (Pause, Weiter): es dreht sich herein
+    if (t.matches('button') && can) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('svg.i') && !mono()) play(n, [{ opacity: 0, scale: '.3', rotate: '-90deg' }], { duration: 380, easing: SPRING });
     for (const n of m.addedNodes) if (n.nodeType === 1 && n.isConnected && (t === document.body ? n.matches('.onb') : t.closest('.onb') || isGroup(t))) fresh.add(n);
   }
   if (!fresh.size || !can) return;
@@ -385,7 +388,7 @@ export function initMotion() {
   }, { passive: true });
   document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') light(hostsAt(e.target), e.clientX, e.clientY); }, { passive: true });
   root.addEventListener('pointerleave', () => { light([], 0, 0); over = null; hideTip(); });
-  addEventListener('scroll', hideTip, { passive: true });
+  addEventListener('scroll', () => { hideTip(); const t = performance.now(), dt = t - lastT; speed = dt > 0 && dt < 120 ? Math.abs(scrollY - lastY) / dt : 0; lastY = scrollY; lastT = t; }, { passive: true });
   document.addEventListener('focusin', e => { const s = e.target.closest('.search'); if (s) playIcon($('svg.i', s)); });
   // Aufklappbares (Spickzettel, Einstellungen): der Inhalt rieselt nach
   document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details') && e.target.open) wave([...e.target.children].slice(1).flatMap(c => c.matches('.x-sheet-in') ? [...c.children] : [c]), { quick: true }); }, true);
