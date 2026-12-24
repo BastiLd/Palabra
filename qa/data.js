@@ -17,6 +17,8 @@ const { open } = require('./lib');
           chk('type-fl', ls.solution(card.f).split(' / ')[0], {}); ls.variants(card.f).forEach(v => chk('var-fl', v, {}));
           chk('type-de', ls.solution(card.b).split(' / ')[0], { de: true }); ls.variants(card.b).forEach(v => chk('var-de', v, { de: true }));
           chk('tiles-fl', ls.variants(card.f)[0].trim(), {}); chk('tiles-de', ls.variants(card.b)[0].trim(), { de: true });
+          // Zweites Wort mit genau derselben Bedeutung muss auch zählen
+          for (const t of st.cardsOf(c.id)) if (t.id !== card0.id && ls.norm(t.b) === ls.norm(card.b) && ls.norm(t.f) !== ls.norm(card.f)) ls.variants(t.f).forEach(v => { if (!ls.judge(v, card, {}).ok) out.bad.push(`${c.id} ${d.id} [gleiche Bedeutung] "${v}" für "${card.b}" abgelehnt`); });
         }
         if (!card.f || !card.b || !String(card.f).trim() || !String(card.b).trim()) out.weird.push(`${d.id} leer: ${JSON.stringify(card0)}`);
         if (/undefined|null|\s{2,}/.test(card.f + card.b)) out.weird.push(`${d.id} komisch: ${card.f} | ${card.b}`);

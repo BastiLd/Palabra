@@ -122,14 +122,6 @@ export function initMicro() {
   document.addEventListener('pointerdown', e => { if (!e.target.closest('input,textarea')) splash(e.clientX, e.clientY, !!e.target.closest('.btn.big,.node,.main-go')); }, { passive: true });
   document.addEventListener('animationend', e => e.target.classList && e.target.classList.remove('squish', 'pop', 'shake'));
 }
-// Chips-Leisten bekommen nur dann einen Auslauf am Rand, wenn wirklich etwas abgeschnitten ist
-export function fadeEdges(root = document) {
-  $$('.chips', root).forEach(c => {
-    const upd = () => { const more = c.scrollWidth - c.clientWidth > 4; c.classList.toggle('more-r', more && c.scrollLeft + c.clientWidth < c.scrollWidth - 4); c.classList.toggle('more-l', more && c.scrollLeft > 4); };
-    if (!c._fe) { c._fe = true; c.addEventListener('scroll', upd, { passive: true }); new ResizeObserver(upd).observe(c); }
-    upd();
-  });
-}
 // Leiste mit Sonderzeichen über dem Schreibfeld
 const CHARS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'], de: ['ä', 'ö', 'ü', 'ß'], en: [], ph: ['·', '/', 'Ω', 'V', 'A', 'ä', 'ö', 'ü'] };
 export function charBar(lang, input) {

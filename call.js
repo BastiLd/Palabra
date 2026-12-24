@@ -34,7 +34,7 @@ export function vCall(v, ctx) {
     const sc = (CALL_SCENES[callLang] || CALL_SCENES.es).find(s => s[0] === scene), demo = has.sample !== true;
     document.body.classList.add('focus'); mood('call'); live = true; v.onclick = null;
     v.innerHTML = `<div class="call-live">
-      <div class="call-bar"><a class="icon-btn" href="#heute" aria-label="Anruf verlassen">${ic('x')}</a><span class="live-dot" aria-hidden="true"></span><b class="dot-num" id="cTime">0<i>:</i>00</b><span class="who">Ladora · ${demo ? (callLang === 'en' ? 'Beispiel im Café' : 'Beispiel im Café') : esc(sc[1])}</span><button class="icon-btn ${S.prefs.captions ? 'on' : ''}" id="capBtn" aria-pressed="${!!S.prefs.captions}" aria-label="Übersetzung ein oder aus">${ic('captions')}</button></div>
+      <div class="call-bar"><a class="icon-btn" href="#heute" aria-label="Anruf verlassen">${ic('x')}</a><span class="live-dot" aria-hidden="true"></span><b class="dot-num" id="cTime">0<i>:</i>00</b><span class="who">Ladora · ${demo ? 'Beispiel im Café' : esc(sc[1])}</span><button class="icon-btn ${S.prefs.captions ? 'on' : ''}" id="capBtn" aria-pressed="${!!S.prefs.captions}" aria-label="Übersetzung ein oder aus">${ic('captions')}</button></div>
       <div class="stage call-stage" data-mascot="ladora" aria-hidden="true"></div>
       <div class="chat ${S.prefs.captions ? '' : 'nocap'}" id="chat" aria-live="polite"></div>
       <p class="call-state" id="cState" aria-live="polite"></p><div class="ideas" id="ideas"></div>

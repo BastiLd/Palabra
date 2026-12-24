@@ -63,6 +63,8 @@ export function judge(input, card, { qa = false, strict = false, de = false } = 
   if (vs.some(v => noArt(v) === noArt(input))) return { ok: true, note: 'Merk dir den Artikel dazu: ' + sol };
   const best = vs.map(v => [lev(plain(v), pa), plain(v).length]).sort((x, y) => x[0] - y[0])[0];
   if (!S.prefs.strict && ((best[1] >= 5 && best[0] === 1) || (best[1] >= 12 && best[0] === 2))) return { ok: true, note: 'Kleiner Tippfehler. Richtig: ' + sol };
+  // Ein anderes gelerntes Wort mit genau derselben Bedeutung („la escuela“ statt „el colegio“) stimmt auch
+  if (!de && cardsOf((deckById(card.deck) || {}).course).some(c => c.id !== card.id && norm(c.b) === norm(card.b) && variants(c.f).some(v => plain(v) === pa))) return { ok: true, note: 'Stimmt auch! Hier gemeint war: ' + sol };
   return { ok: false, sol };
 }
 // Markiert in der eigenen Antwort die Stellen, die nicht zur Lösung passen
@@ -493,9 +495,11 @@ function writeBox(box, api, lang, placeholder, multi) {
   return inp;
 }
 const others = (card, deck, side, n, known = false) => {
-  const own = deck.cards.filter(c => c.id !== card.id && c[side] !== card[side]); let pool = own.length >= n ? own : [...own, ...cardsOf(deck.course).filter(c => c.id !== card.id && c[side] !== card[side] && !own.some(o => o.id === c.id))];
+  // „Schule“ ist el colegio und la escuela: das zweite Wort wäre auch richtig und darf nie als falsche Antwort dastehen
+  const o = side === 'b' ? 'f' : 'b', qa = deckKind(deck) === 'qa', fits = c => c.id !== card.id && c[side] !== card[side] && (qa || norm(c[o]) !== norm(card[o]));
+  const own = deck.cards.filter(fits); let pool = own.length >= n ? own : [...own, ...cardsOf(deck.course).filter(c => fits(c) && !own.some(o => o.id === c.id))];
   // Bei einem neuen Wort lieber bekannte Wörter als falsche Antworten: dann bleibt das neue übrig
-  if (known) { const same = c => !!(deckById(c.deck) || {}).sent === !!deck.sent, all = [...pool, ...cardsOf(deck.course).filter(c => c.id !== card.id && c[side] !== card[side] && same(c) && !pool.some(o => o.id === c.id))], kn = shuffle(all.filter(c => !isNew(c))); if (kn.length >= n) pool = kn; else pool = [...kn, ...shuffle(pool.filter(c => !kn.includes(c)))]; const seen = new Set(), out = []; for (const c of pool) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out; }
+  if (known) { const same = c => !!(deckById(c.deck) || {}).sent === !!deck.sent, all = [...pool, ...cardsOf(deck.course).filter(c => fits(c) && same(c) && !pool.some(o => o.id === c.id))], kn = shuffle(all.filter(c => !isNew(c))); if (kn.length >= n) pool = kn; else pool = [...kn, ...shuffle(pool.filter(c => !kn.includes(c)))]; const seen = new Set(), out = []; for (const c of pool) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out; }
   const seen = new Set(), out = []; for (const c of shuffle(pool)) { if (!seen.has(c[side])) { seen.add(c[side]); out.push(c); } if (out.length >= n) break; } return out;
 };
 // Skizzen für Regel-Karten (Physik): Formeldreieck zum Antippen, Stromknoten

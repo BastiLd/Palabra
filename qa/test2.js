@@ -11,7 +11,7 @@ const issues = []; const issue = s => { issues.push(s); console.log('  ISSUE', s
   await page.screenshot({ path: out + 'heute.png' });
   await page.click('a[href="#test"]'); await page.waitForTimeout(700);
   await page.screenshot({ path: out + 'test.png', fullPage: true });
-  const chk = async n => { const w = await page.evaluate(() => { const o = []; if (document.documentElement.scrollWidth > innerWidth + 1) o.push('zu breit ' + document.documentElement.scrollWidth); if (/undefined|NaN|\[object/.test(document.querySelector('#view').innerText)) o.push('undefined im Text'); return o; }); w.forEach(x => issue(n + ': ' + x)); };
+  const chk = async n => { const w = await page.evaluate(() => { const o = []; if (document.documentElement.scrollWidth > Math.min(innerWidth, screen.width) + 1) o.push('zu breit ' + document.documentElement.scrollWidth); if (/undefined|NaN|\[object/.test(document.querySelector('#view').innerText)) o.push('undefined im Text'); return o; }); w.forEach(x => issue(n + ': ' + x)); };
   await chk('testseite');
   for (const [step, topic] of [['g-basis', 'basis'], ['g-poss', 'poss'], ['g-adj', 'adj'], ['g-se', 'serestar'], ['g-gus', 'gus'], ['g-fra', 'frage']]) {
     await page.click(`[data-step="${step}"]`); await page.waitForTimeout(500);

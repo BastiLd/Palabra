@@ -1,6 +1,6 @@
 // palabra: persönliche Lern-App. Diese Datei verbindet alles: Start, Navigation, Startseite, Lernpfad, Vokabeln, Profil.
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
-import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, fadeEdges, reduced } from './ui.js';
+import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, reduced } from './ui.js';
 import { initCaps, has, onCaps, onSpeak, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL, sharedAi } from './caps.js';
 import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, planSel, planCards, PLAN_SKIP, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
@@ -101,7 +101,7 @@ function render(top) {
   routes[name](view, ctx, name);
   if (nav) { view.classList.add('rise'); [...view.children].forEach((c, i) => c.style.setProperty('--d', i)); }
   const st = $('[data-mascot]', view); if (st && !onboardingOpen()) fx.mascot.mount(st);
-  fadeEdges(view); updSync();
+  updSync();
   scrollTo({ top: keepY, behavior: 'instant' });
   moveBlob(); mood(moodFor(name)); updHeader();
 }

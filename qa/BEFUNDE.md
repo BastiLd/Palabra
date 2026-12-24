@@ -40,6 +40,12 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 32 | Anruf am Handy | Der Lautsprecher rutschte in der Sprechblase nach links unten. Der Titel endete mit „im ...“. | Lautsprecher bleibt rechts oben, der Titel ist kürzer und darf zwei Zeilen haben. | Bildschirmfotos |
 | 33 | Hinweise unten | Einblendungen verschwanden zu schnell. | Je länger der Text, desto länger bleibt er stehen. | `speech.js rest` |
 | 34 | Symbol „Aa“ | Das kleine a war verzeichnet. | Neu gezeichnet. | Bildschirmfotos |
+| 35 | Profil und Listen am Handy | Knopfreihen waren am rechten Rand abgeschnitten („Schnell“ beim Sprechtempo sah man gar nicht, „Spanisch → Deutsch“ nur halb). | Reihen brechen um. | Bildschirmfotos, `hover.js seiten 430x932 mobile` |
+| 36 | Profil | Die Farbkleckse hinter den Zahlen waren oben abgeschnitten, die Beschriftung lag darauf. | Kleckse passen ganz in die Karte, die Beschriftung steht darunter. | Bildschirmfotos |
+| 37 | Vokabeln am Handy | „Transportunternehme-n“ brach mitten im Wort um. | Silbentrennung. | Bildschirmfotos |
+| 38 | Lernpfad in Schwarz-Weiß | Namen endeten mit „…“, obwohl Platz war. | Zwei Zeilen statt Kürzen. | Bildschirmfotos |
+| 39 | Spanisch | „Schule“ heißt el colegio und la escuela. Wer das andere Wort schrieb, bekam „falsch“, und es konnte sogar als falsche Antwort in der Auswahl stehen. Ebenso „¿Qué haces?“ und „¿A qué te dedicas?“. | Ein gelerntes Wort mit genau derselben Bedeutung zählt („Stimmt auch! Hier gemeint war …“) und steht nie mehr als falsche Antwort da. | `data.js` |
+| 40 | Anruf und Lernpfad am Handy | Beim Beheben von Nr. 30 selbst eingebaut und im Schlusstest gefunden: Die breitere Zeichenfläche machte die Seite 26 px breiter als den Bildschirm. | Die Seite schneidet genau am Bildschirmrand. Die Tests vergleichen jetzt mit der echten Bildschirmbreite, vorher wuchs das Vergleichsmaß mit. | `screens.js`, `gestures.js`, `others.js`, `play.js`, `test2.js` |
 
 ## Neu gebaut und getestet
 

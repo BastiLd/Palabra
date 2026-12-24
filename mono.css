@@ -118,7 +118,7 @@ html[data-style=mono] .unit-body{padding:0 0 22px 36px}
 .tl-row{position:relative;display:grid;grid-template-columns:10px 104px 1fr auto;align-items:center;gap:14px;width:100%;padding:10px 0;text-align:left;font-size:14.5px}
 .tl-row .dot{width:10px;height:10px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink3);position:relative;z-index:1}
 .tl-row b{font-weight:500}
-.tl-row span{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-row span{color:var(--ink2);line-height:1.35;overflow-wrap:break-word;text-wrap:pretty}
 .tl-row em{font:500 11.5px/1 var(--fn);font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:var(--ink2)}
 .tl-row em svg{width:15px;height:15px;display:block}
 .tl .done .dot{background:var(--ink);box-shadow:none}

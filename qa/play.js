@@ -20,7 +20,7 @@ async function look(wrong) {
   const v = $('#view'), lb = $('#lb'), out = { warn: [] };
   document.querySelectorAll('[data-bot]').forEach(e => e.removeAttribute('data-bot'));
   const mark = (el, n) => { el.setAttribute('data-bot', n); return `[data-bot="${n}"]`; };
-  if (document.documentElement.scrollWidth > innerWidth + 1) out.warn.push('seite breiter als bildschirm: ' + document.documentElement.scrollWidth);
+  if (document.documentElement.scrollWidth > Math.min(innerWidth, screen.width) + 1) out.warn.push('seite breiter als bildschirm: ' + document.documentElement.scrollWidth);
   if (/undefined|NaN|\[object/.test(v.innerText)) out.warn.push('text enthält undefined/NaN: ' + v.innerText.slice(0, 200));
   // abgeschnittener Text in Knöpfen und Wörtern
   $$('.opt span, .word span, .tile, .fcard b, .btn', v).forEach(el => { if (el.offsetParent && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible') out.warn.push('text abgeschnitten: ' + el.textContent.slice(0, 60)); const r = el.getBoundingClientRect(); if (el.offsetParent && r.width && (r.right > innerWidth + 1 || r.left < -1)) out.warn.push('ragt aus dem bildschirm: ' + el.className + ' ' + el.textContent.slice(0, 50)); });
@@ -35,7 +35,7 @@ async function look(wrong) {
   if ($('.deck', lb)) { out.kind = 'cards'; out.n = $$('.fcard', lb).length; out.top = ($('.deck .fcard:last-child', lb) || {}).innerText; out.flip = '.deck .fcard:last-child'; out.yes = '[data-a=yes]'; out.no = '[data-a=no]'; return out; }
   if ($('.pairs', lb)) { out.kind = 'pairs'; const L = $$('.pairs .col:first-child .opt:not(.gone):not(.good)', lb), R = $$('.pairs .col:last-child .opt:not(.gone):not(.good)', lb); if (!L.length) { out.wait = true; return out; }
     const l = L[0], r = wrong && R.length > 1 ? R.find(x => x.dataset.k !== l.dataset.k) : R.find(x => x.dataset.k === l.dataset.k); if (!r) out.warn.push('paar ohne partner: ' + l.textContent); out.clicks = [mark(l, 'l'), r && mark(r, 'r')].filter(Boolean); out.cnt = L.length; return out; }
-  if ($('#tp', lb)) { out.kind = 'tiles'; const q = $('.word span', lb).textContent, de = /Deutsch/.test(title); const c = find(q, [de ? 'f' : 'b']); if (!c) { out.warn.push('tiles: karte nicht gefunden: ' + q); return out; }
+  if ($('#tp', lb)) { out.kind = 'tiles'; const q = $('.word span', lb).textContent, de = /Deutsch/.test(title), have = $$('#tp .tile', lb).map(t => t.textContent), fits = c => ls.variants(c[de ? 'b' : 'f'])[0].trim().split(' ').every(w => have.includes(w)); const c = [...here, ...all].find(c => c[de ? 'f' : 'b'] === q && fits(c)) || find(q, [de ? 'f' : 'b']); if (!c) { out.warn.push('tiles: karte nicht gefunden: ' + q); return out; }
     let words = ls.variants(c[de ? 'b' : 'f'])[0].trim().split(' '); if (wrong) words = words.length > 1 ? [...words].reverse() : [$$('#tp .tile', lb).find(t => t.textContent !== words[0]).textContent];
     const used = new Set(); out.clicks = []; words.forEach((w, i) => { const t = $$('#tp .tile', lb).find(t => t.textContent === w && !used.has(t)); if (!t) { out.warn.push(`tiles: kachel fehlt "${w}" für "${q}"`); return; } used.add(t); out.clicks.push(mark(t, 't' + i)); });
     out.tiles = $$('#tp .tile', lb).length; out.check = true; out.q = q; return out; }

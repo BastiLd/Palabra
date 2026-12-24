@@ -99,7 +99,7 @@ const VP = (process.argv[2] || '430x739').split('x').map(Number);
   console.log('E Seitlich wischen');
   for (const r of ['heute', 'pfad', 'vokabeln', 'spiele', 'ich', 'upload', 'verben', 'mischen']) {
     await go('#' + r); await swipe(360, 420, 60, 430); await sleep(250); await swipe(60, 420, 380, 410); await sleep(250);
-    const o = await ev(() => ({ x: scrollX, w: document.documentElement.scrollWidth, iw: innerWidth, h: location.hash }));
+    const o = await ev(() => ({ x: scrollX, w: document.documentElement.scrollWidth, iw: Math.min(innerWidth, screen.width), h: location.hash }));
     ok(`Seite ${r}: seitlich wischen verschiebt nichts`, o.x === 0 && o.w <= o.iw + 1 && o.h === '#' + r, JSON.stringify(o));
   }
   // Fächer-Leiste lässt sich seitlich schieben, wenn sie breiter als der Bildschirm ist
