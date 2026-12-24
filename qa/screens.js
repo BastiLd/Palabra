@@ -15,6 +15,7 @@ const ROUTES = ['heute', 'pfad', 'spiele', 'anruf', 'upload', 'mischen', 'verben
         await page.goto(base + '#' + r); await page.evaluate(() => dispatchEvent(new Event('hashchange'))); await page.waitForTimeout(700);
         const info = await page.evaluate(() => ({ h: document.documentElement.scrollWidth - Math.min(innerWidth, screen.width), txt: document.querySelector('#view').innerText.length, undef: /undefined|NaN|\[object/.test(document.querySelector('#view').innerText) }));
         if (info.h > 1 || info.txt < 20 || info.undef) console.log('  !', c, r, JSON.stringify(info));
+        await page.evaluate(() => document.getAnimations().forEach(x => { if (x.playState === 'paused') try { x.finish(); } catch { } }));   // was erst beim Hinscrollen erscheint, soll aufs Bild
         await page.screenshot({ path: `${out}/${mobile ? 'm' : 'd'}-${c}-${r}.png`, fullPage: true });
       }
     }

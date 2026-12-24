@@ -1,7 +1,7 @@
 // Alles mischen: Fächer kombinieren wie in der Schule.
 // Reihum: eine Runde mit einem Fach im Fokus, dann zwei Fächer, dann alle zusammen.
 import { COURSES, cardsOf, isNew, dueCards } from './store.js';
-import { esc, ic, mood, shuffle } from './ui.js';
+import { esc, ic, fx, mood, shuffle } from './ui.js';
 import { startSession } from './lesson.js';
 
 const KEY = 'palabra.mix';
@@ -35,11 +35,12 @@ export function vMix(v) {
     const nm = { ...m, sel, last: cs, i: adv ? (m.i || 0) + 1 : m.i || 0 }; save(nm);
     startSession({ kind: 'mix', courses: cs, n: 15, title: kind === 'alle' ? 'Alles gemischt' : cs.map(name).join(' + ') });
   };
+  const redraw = () => { const settle = fx.move.glide(v); vMix(v); settle(); };
   v.onclick = e => {
     const c = e.target.closest('.mix-sel .chip');
-    if (c) { const id = c.dataset.c; sel = sel.includes(id) ? (sel.length > 1 ? sel.filter(x => x !== id) : sel) : [...sel, id]; save({ ...m, sel }); vMix(v); return; }
-    if (e.target.closest('#mxAll')) { sel = all.map(c => c.id); save({ ...m, sel }); vMix(v); return; }
-    if (e.target.closest('#mxOne')) { sel = [sel[0]]; save({ ...m, sel }); vMix(v); return; }
+    if (c) { const id = c.dataset.c; sel = sel.includes(id) ? (sel.length > 1 ? sel.filter(x => x !== id) : sel) : [...sel, id]; save({ ...m, sel }); redraw(); return; }
+    if (e.target.closest('#mxAll')) { sel = all.map(c => c.id); save({ ...m, sel }); redraw(); return; }
+    if (e.target.closest('#mxOne')) { sel = [sel[0]]; save({ ...m, sel }); redraw(); return; }
     if (e.target.closest('#mxGo')) return go(step[0], true);
     const r = e.target.closest('[data-k]'); if (r) go(r.dataset.k, false);
   };

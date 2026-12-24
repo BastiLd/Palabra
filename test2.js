@@ -111,7 +111,7 @@ export function vTest(v, ctx) {
     <p class="x-reset"><button class="link small" id="xReset">Plan neu starten</button></p>`;
   v.onclick = e => {
     const t = e.target.closest('[data-tick]');
-    if (t) { e.preventDefault(); const s2 = state(), id = t.dataset.tick; if (s2.done[id]) delete s2.done[id]; else { s2.done[id] = true; sfx.ok && sfx.ok(); } save(s2); ctx.render(); return; }
+    if (t) { e.preventDefault(); const s2 = state(), id = t.dataset.tick; if (s2.done[id]) delete s2.done[id]; else { s2.done[id] = true; sfx.ok && sfx.ok(); } save(s2); ctx.refresh(); return; }
     const g = e.target.closest('[data-step]');
     if (g) { e.preventDefault(); const s = STEPS.find(x => x.id === g.dataset.step); if (s.k === 'sheet') { const s2 = state(); s2.done[s.id] = true; save(s2); $$('.x-sheet[data-sheet]', v).forEach((d, i) => { if (!i) d.open = true; }); $('#xSheet', v).scrollIntoView({ behavior: 'smooth' }); return; } launch(s, +g.dataset.pack); return; }
     if (e.target.closest('#xNext')) { const s = next, ps = s.k === 'words' ? packs(s) : null, pd = st.packs[s.id] || []; if (s.k === 'sheet') { $('[data-step="s-sheet"]', v).click(); return; } launch(s, ps ? Math.max(0, ps.findIndex((_, i) => !pd.includes(i))) : 0); return; }

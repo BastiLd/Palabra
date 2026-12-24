@@ -356,7 +356,7 @@ export function vLesson(v, ctx) {
     if (['listen', 'speak'].includes(items[i].type) && muted(items[i].type)) items[i] = { ...items[i], type: 'type' };
     // Ein Wort, das du noch nie gesehen hast, wird nicht gleich getippt: erst als Auswahl mit „Neues Wort“
     { const x = items[i]; x.fresh = isFresh(x); if (x.fresh && ['type', 'listen', 'tiles', 'hear'].includes(x.type)) items[i] = { ...x, type: 'choice' }; }
-    const it = items[i]; exAbort.abort(); exAbort = new AbortController(); lb.innerHTML = ''; lb.classList.remove('rise'); void lb.offsetWidth; lb.classList.add('rise');
+    const it = items[i]; exAbort.abort(); exAbort = new AbortController(); lb.innerHTML = '';
     cur = EX[it.type](lb, api, it);
     const cs = $('.coach .stage', lb); if (cs) fx.mascot.mount(cs); else fx.mascot.unmount();
     checkBtn.disabled = true; checkBtn.style.display = cur.noCheck ? 'none' : ''; checkBtn.textContent = cur.checkLabel || 'Prüfen';
@@ -606,7 +606,7 @@ const EX = {
     box.innerHTML = `<p class="ex-title">Bau es auf ${de ? 'Deutsch' : LANGNAME[lang] || 'Spanisch'}</p>${coach(`<div class="word long">${de ? sayBtn(speakable(c.f), lang) : ''}<span>${esc(de ? c.f : c.b)}</span></div>`)}<div class="line-slots" id="ls" aria-label="Dein Satz"></div><div class="tiles" id="tp">${pool.map(p => `<button class="tile" data-k="${p.k}">${esc(p.w)}</button>`).join('')}</div>`;
     const ls = $('#ls', box), tp = $('#tp', box);
     const draw = () => { ls.innerHTML = picked.map(k => `<button class="tile in" data-k="${k}">${esc(pool.find(p => p.k === k).w)}</button>`).join('') || '<span class="ph">Tippe die Wörter in der richtigen Reihenfolge an</span>'; $$('.tile', tp).forEach(t => t.classList.toggle('used', picked.includes(+t.dataset.k))); api.ready(picked.length > 0); };
-    box.addEventListener('click', e => { const t = e.target.closest('.tile'); if (!t) return; const k = +t.dataset.k; if (t.classList.contains('in')) picked = picked.filter(x => x !== k); else if (!picked.includes(k)) picked.push(k); sfx.flip(); draw(); });
+    box.addEventListener('click', e => { const t = e.target.closest('.tile'); if (!t) return; const k = +t.dataset.k; if (t.classList.contains('in')) picked = picked.filter(x => x !== k); else if (!picked.includes(k)) picked.push(k); sfx.flip(); fx.move.flyTiles(box, draw); });
     draw();
     return {
       strong: true, hints: () => ['Das erste Wort ist: ' + words[0], 'Der Satz hat ' + words.length + ' Wörter.'],

@@ -311,14 +311,14 @@ export function vUpload(v, ctx) {
       const el = $('#rDup', v); el.hidden = !n; if (n) $('span', el).textContent = `${n} ${n === 1 ? 'Eintrag ist' : 'Einträge sind'} schon in deinen Einheiten.`;
     };
     const onlyNew = () => {
-      const rs = $$('.rv-row.dup', v); rs.forEach(r => r.parentNode.removeChild(r));
+      const settle = fx.move.glide(v), rs = $$('.rv-row.dup', v); rs.forEach(r => r.parentNode.removeChild(r));
       $$('#rK .rv-g', v).forEach(h => { const nx = h.nextElementSibling; if (!nx || !nx.classList.contains('rv-row')) h.parentNode.removeChild(h); });
-      count(); dups(); toast(`${rs.length} ${rs.length === 1 ? 'vorhandener Eintrag' : 'vorhandene Einträge'} aus der Liste genommen.`);
+      count(); dups(); settle(); toast(`${rs.length} ${rs.length === 1 ? 'vorhandener Eintrag' : 'vorhandene Einträge'} aus der Liste genommen.`);
     };
     count(); dups(); scrollTo({ top: 0, behavior: 'instant' });
     v.onclick = e => {
       if (e.target.closest('#rNew')) { onlyNew(); return; }
-      const d = e.target.closest('[data-del]'); if (d) { d.closest('.rv-row').remove(); count(); return; }
+      const d = e.target.closest('[data-del]'); if (d) { const settle = fx.move.glide(v); d.closest('.rv-row').remove(); count(); settle(); return; }
       if (e.target.closest('[data-add]')) { $('#rK', v).insertAdjacentHTML('beforeend', row({ f: '', b: '' }, 'k')); count(); const r = $('#rK .rv-row:last-child input', v); r && r.focus(); return; }
       const c = e.target.closest('#rC .chip'); if (c) { cid = c.dataset.v; $$('#rC .chip', v).forEach(x => x.classList.toggle('on', x === c)); count(); dups(); return; }
       if (e.target.closest('#rNo')) { start(); return; }

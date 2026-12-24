@@ -95,11 +95,11 @@ async function playSession(page, name, opts = {}) {
   await page.evaluate(async c => { const m = await import('./store.js'); m.S.prefs.course = c; m.S.prefs.sound = false; m.S.seen = true; m.touch('prefs'); document.documentElement.dataset.course = c; dispatchEvent(new Event('hashchange')); }, COURSE);
   const start = async sess => { await page.evaluate(async s => { location.hash = '#heute'; await new Promise(r => setTimeout(r, 60)); (await import('./lesson.js')).startSession(s); }, sess); await page.waitForTimeout(450); };
   const set = (fn, arg) => page.evaluate(fn, arg);
+  const [pi, pn] = (process.env.PART || '0/1').split('/').map(Number);   // in Teilen nebeneinander starten: PART=0/4 bis PART=3/4
   if (MODE === 'nodes') {
     const decks = await page.evaluate(async c => { const m = await import('./store.js'); return m.decks(c).map(d => ({ id: d.id, title: d.title, n: m.nodes(d).length, ks: m.nodes(d).map(n => n.k) })); }, COURSE);
     // SAMPLE=1: je Einheit die ersten zwei Lektionen, die erste Wiederholung und den Test (statt aller Knoten)
     const pickN = d => { if (!process.env.SAMPLE) return d.ks.map((_, i) => i); const L = d.ks.map((k, i) => k === 'lesson' ? i : -1).filter(i => i >= 0), R = d.ks.findIndex(k => k !== 'lesson'), T = d.ks.length - 1; return [...new Set([L[0], L[1], R, T].filter(i => i != null && i >= 0))].sort((a, b) => a - b); };
-    const [pi, pn] = (process.env.PART || '0/1').split('/').map(Number);
     for (const d of decks.filter((_, k) => k % pn === pi)) for (const i of pickN(d)) { await start({ kind: 'node', deck: d.id, i }); await playSession(page, `${d.id} #${i}`); }
   } else if (MODE === 'kinds') {
     for (const k of ['short', 'review', 'auto', 'long', 'all']) { await start(k === 'all' ? { kind: 'all', n: 20 } : { kind: k }); await playSession(page, k, { hint: true }); }
@@ -120,9 +120,9 @@ async function playSession(page, name, opts = {}) {
   } else if (MODE === 'test2') {
     // Test in 2 Tagen: jedes Wortpaket, Wiederholen, Probetest
     const packs = await page.evaluate(async () => { const st = await import('./store.js'); const ids = ['t-familia', 't-aspecto', 't-caracter', 't-berufe', 't-orte', 't-gustar', 't-frage']; return ids.flatMap(id => { const cs = st.cardsOf('es').filter(c => c.deck === id), n = Math.max(1, Math.ceil(cs.length / 12)), per = Math.ceil(cs.length / n); return [...Array(n)].map((_, i) => ({ title: id + ' ' + (i + 1), ids: cs.slice(i * per, (i + 1) * per).map(c => c.id) })); }); });
-    for (const p of packs.slice(+(process.env.SKIP || 0))) { await start({ kind: 'pack', ids: p.ids, title: p.title }); await playSession(page, 'pack ' + p.title); }
-    await start({ kind: 'probe', decks: ['t-familia', 't-aspecto', 't-caracter', 't-berufe', 't-orte', 't-gustar', 't-frage'] }); await playSession(page, 'probetest');
-    for (const p of packs.slice(0, 3)) { await start({ kind: 'pack', ids: p.ids, title: p.title + ' (nochmal)' }); await playSession(page, 'pack nochmal ' + p.title); }
+    for (const p of packs.filter((_, k) => k % pn === pi)) { await start({ kind: 'pack', ids: p.ids, title: p.title }); await playSession(page, 'pack ' + p.title); }
+    if (pi === pn - 1) { await start({ kind: 'probe', decks: ['t-familia', 't-aspecto', 't-caracter', 't-berufe', 't-orte', 't-gustar', 't-frage'] }); await playSession(page, 'probetest'); }
+    for (const p of packs.filter((_, k) => k % pn === pi).slice(0, 3)) { await start({ kind: 'pack', ids: p.ids, title: p.title + ' (nochmal)' }); await playSession(page, 'pack nochmal ' + p.title); }
   } else if (MODE === 'plan') {
     for (const mode of ['kurz', 'mittel', 'lang']) {
       await set(async ([c, mode]) => { const m = await import('./lesson.js'); m.planStop(c); m.planStart(c, mode, 5); }, [COURSE, mode]);

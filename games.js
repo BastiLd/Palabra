@@ -178,7 +178,7 @@ const RUN = {
     function tap(btn) {
       if (!cur || btn.classList.contains('used')) return; const want = [...cur.w][pos];
       if (btn.dataset.l.toLowerCase() === want.toLowerCase()) {
-        btn.classList.add('used'); const slot = $$('.s-slots i', api.box)[pos]; slot.textContent = want; slot.classList.add('on'); pos++; sfx.key();
+        btn.classList.add('used'); const slot = $$('.s-slots i', api.box)[pos]; slot.textContent = want; slot.classList.add('on'); fx.move.fly(btn, slot); pos++; sfx.key();
         if (pos >= [...cur.w].length) { const pts = Math.max(2, 10 - errs * 2); score += pts; $('#gs').textContent = score; bump($('#gs')); sfx.ok(); buzz(12); if (!cur.c.qa && canSay()) say(speakable(cur.c.f), { lang, rate: S.prefs.rate, delay: S.prefs.sound ? 300 : 0 }); $('.s-word', api.box).classList.add('done'); cur = null; api.quiet(() => { n++; if (n >= words.length) api.end(score, `${words.length} Wörter sortiert.`); else show(); }, 1100); }
       } else { errs++; shake(btn); sfx.bad(); buzz(20); }
     }

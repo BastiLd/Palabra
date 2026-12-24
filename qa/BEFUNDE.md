@@ -46,6 +46,11 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 38 | Lernpfad in Schwarz-Weiß | Namen endeten mit „…“, obwohl Platz war. | Zwei Zeilen statt Kürzen. | Bildschirmfotos |
 | 39 | Spanisch | „Schule“ heißt el colegio und la escuela. Wer das andere Wort schrieb, bekam „falsch“, und es konnte sogar als falsche Antwort in der Auswahl stehen. Ebenso „¿Qué haces?“ und „¿A qué te dedicas?“. | Ein gelerntes Wort mit genau derselben Bedeutung zählt („Stimmt auch! Hier gemeint war …“) und steht nie mehr als falsche Antwort da. | `data.js` |
 | 40 | Anruf und Lernpfad am Handy | Beim Beheben von Nr. 30 selbst eingebaut und im Schlusstest gefunden: Die breitere Zeichenfläche machte die Seite 26 px breiter als den Bildschirm. | Die Seite schneidet genau am Bildschirmrand. Die Tests vergleichen jetzt mit der echten Bildschirmbreite, vorher wuchs das Vergleichsmaß mit. | `screens.js`, `gestures.js`, `others.js`, `play.js`, `test2.js` |
+| 41 | Verben-Trainer und „Alles erklären“ | Die Leiste mit dem Kreuz klebte ganz oben am Bildschirmrand. Am PC war der Rahmen um das Kreuz oben 6 px abgeschnitten, in der installierten App am iPhone lag die Leiste unter der Uhr. | Gleicher Abstand wie in den Lektionen, samt Platz für die Kamera-Insel. | `hover.js rest` |
+| 42 | Knopf genau an der Kante gedrückt | Der Knopf sinkt beim Drücken ein, der Zeiger lag dann daneben und der Druck zählte nicht. | Der Druck zählt, wenn er auf dem Knopf begonnen hat und dort endet, wo der Knopf vorher war. | `motion.js kante` |
+| 43 | „Test in 2 Tagen“ | Nach dem Abhaken eines Schritts sprang die Seite nach oben. | Die Seite bleibt, wo sie ist, nur Geändertes bewegt sich. | `test2.js`, `motion.js ruhe` |
+| 44 | Pflichtfelder | Fehlte im Fenster ein Titel oder ein Datum, kam nur eine Meldung. Welches Feld gemeint war, sah man nicht. | Das Feld schüttelt sich und bekommt den Cursor. | `crawl.js` |
+| 45 | Startseite am Handy | Die Bühne der Figuren lag 10 px über dem Banner „Test in 2 Tagen“. Ein Tipp auf den oberen Rand des Banners zählte nicht. | Das Banner liegt oben. | `hover.js seiten` |
 
 ## Neu gebaut und getestet
 
@@ -53,25 +58,41 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 - Lektionen: erst zeigen, dann erkennen, hören und bauen, am Schluss nur zwei passende kurze Wörter schreiben. Pro Runde steigt eine Karte höchstens eine Stufe. Test: `play.js`.
 - KI für alle: `config.js` mit gemeinsamem Schlüssel oder Zwischenserver, eigener Schlüssel hat Vorrang. Test: `ai.js` (nachgestellte KI, Foto hochladen bis Speichern, Fehlermeldungen, Anruf).
 
+## Mikroanimationen (motion.js und motion.css, 24.12.2026)
+
+Robert wünscht sich so viele wie möglich: Alles soll reagieren. Damit das nicht wieder zuckt oder etwas abschneidet, gelten diese Regeln:
+
+- Drüberfahren verschiebt nie den Knopf selbst, nur Licht, Farbe und das Symbol darin.
+- Alles ist sofort bedienbar, auch während es noch einblendet. Nach spätestens 1,8 Sekunden ist die Seite ruhig.
+- Neue Inhalte treten von selbst ein, dafür braucht eine neue Seite nichts zu tun. Neue Behälter, deren Kinder einzeln kommen sollen, gehören in die Liste `GROUP` in `motion.js`.
+- Wird dieselbe Seite neu gezeichnet: vorher `const fertig = fx.move.glide(box)`, danach `fertig()`. Dann rücken die Einträge an ihren Platz, statt zu springen.
+- Schwarz-Weiß bleibt still: kürzere Wege, kein Neigen, keine bunten Kleckse.
+- „Bewegung reduzieren“ im Gerät schaltet alles außer Farbe und Licht ab.
+- Eigene Klassen heißen `lit`, `mk`, `dab`, `ring`, `tip`, `fly`, `bye`. Vor einem neuen Namen nachsehen, ob es ihn schon gibt (`ghost` und `splat` gab es schon und machten Knöpfe kaputt).
+
 ## Letzter kompletter Durchlauf
 
-24. Dezember 2026. Was sich während des Durchlaufs noch änderte (Nr. 35 bis 40), wurde danach mit den betroffenen Tests ein zweites Mal geprüft.
+24. Dezember 2026, abends, nach dem Einbau der Mikroanimationen.
 
 | Was | Ergebnis |
 |---|---|
+| Jeder Knopf reagiert auf Maus und Druck (Farbe und Schwarz-Weiß am PC, Farbe am Handy) | 584 Prüfungen, 0 Auffälligkeiten |
+| Nach dem Aufbau steht alles still, nichts bleibt unsichtbar (4 Durchgänge: PC, Handy, Dunkel, Schwarz-Weiß, Spanisch, Physik, Musik) | 0 Auffälligkeiten |
+| Druck genau auf die Kante, „Bewegung reduzieren“ | 56 und 80 Prüfungen, 0 Auffälligkeiten |
 | Sprechen mit nachgestellter Stimme (Lektionen, Spiele, Anruf, Erklärungen, Mikrofon) | 24 von 24, kein Wort abgeschnitten |
-| Maus und Tabulatortaste auf jedem Knopf (17 Durchgänge: Farbe, Schwarz-Weiß, Dunkel, 1024x700 bis 1920x1080, Handy) | 0 Befunde |
-| Maskottchen an 18 Stellen in beiden Stilen | nirgends abgeschnitten |
+| Maus und Tabulatortaste auf jedem Knopf (16 Durchgänge: Farbe, Schwarz-Weiß, Dunkel, 1024x700 bis 1440x900, Handy) | 0 offene Befunde |
 | Alle Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler, keine Seite breiter als der Bildschirm |
-| Alle 970 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
-| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | 378 Runden, 0 offene Auffälligkeiten, 0 JS-Fehler |
+| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, Test-Pakete) | 173 Runden, 0 Auffälligkeiten, 0 JS-Fehler |
 | Gesten mit echtem Touch (430x739 und 360x640) | 49 von 49 und 49 von 49 |
-| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 620 Tipps, 0 Befunde, 0 JS-Fehler |
+| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 617 Tipps, 0 Befunde, 0 JS-Fehler |
 | KI und Upload mit nachgestelltem Gemini | 35 von 35 |
-| Spiele in allen Fächern (430x739 und 360x640) | 156 von 156 und 156 von 156 |
-| Verben-Trainer (15 Themen) | 176 von 176 |
+| Spiele in allen Fächern (430x739) | 156 von 156 |
+| Verben-Trainer (alle Themen) | 186 von 186 |
 | „Alles mischen“, „Alles erklären“, „Test in 2 Tagen“ | 13 von 13, 46 von 46, 0 Auffälligkeiten |
 | Einführung auf drei Bildschirmgrößen | läuft bis in die erste Runde |
+| Tempo am Handy, Rechner vierfach gebremst | Aufbau einer Seite 27 bis 298 ms, 44 bis 61 Bilder pro Sekunde |
+
+Vom Durchlauf am Morgen gilt weiter, weil sich daran nichts geändert hat: Alle 970 Karten nehmen ihre eigene Lösung an, das Maskottchen ist nirgends abgeschnitten (am Abend in Farbe an der Hälfte der Stellen wiederholt).
 
 ## Kein Fehler, aber gut zu wissen
 
@@ -115,6 +136,7 @@ Voraussetzung: Node mit Playwright (`NODE_PATH` zeigt darauf) und einmalig `mkdi
 | `others.js` | Alle 6 Spiele in allen Fächern bis zum Ende, Verben-Trainer komplett, Mischen, „Alles erklären“ |
 | `speech.js` | Sprechen mit nachgestellter Stimme (`stimme.js`, spricht so lange wie eine echte): Wird jedes Wort zu Ende gesprochen? Wartet die App damit? Tempo, Mikrofon, Anruf. Teile: `lektion`, `spiele`, `rest` |
 | `hover.js` | Fährt mit der Maus an den Rand und in die Mitte von jedem Knopf und geht alles mit der Tabulatortaste durch: Bewegung, Zucken, abgeschnittene Rahmen, gekappter oder verdeckter Text. Teile: `seiten`, `faecher`, `fenster`, `lektion`, `spiele`, `rest`, dann die Größe (`1366x650`), `mobile` für Touch, `STYLE=mono`, `DARK=1` |
+| `motion.js` | Mikroanimationen: `ruhe` (nach dem Aufbau steht alles still, nichts bleibt unsichtbar oder übrig), `reagiert` (jeder Knopf antwortet auf Maus und Druck, mit `HALF=0` und `HALF=1` in zwei Hälften), `kante` (Druck am Rand zählt), `weniger` („Bewegung reduzieren“), `tempo` (Bilder pro Sekunde, vierfach gebremst). Dazu `mobile`, `STYLE=mono`, `DARK=1`, `COURSE=ph` |
 | `figur.js` | Dreht und bewegt Ladore und Ladora an allen Stellen und misst, ob etwas am Rand der Zeichenfläche abgeschnitten wird |
 
 ## Test in 2 Tagen (20.12.2026)
