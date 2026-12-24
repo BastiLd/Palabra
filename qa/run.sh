@@ -19,6 +19,7 @@ h seiten 1440x900 & STYLE=mono h seiten 1280x640 & DARK=1 h seiten 1024x700 & ST
 h lektion 1366x650 & STYLE=mono h lektion 1440x900 & h lektion 430x932 mobile & h faecher 1440x900 & wait
 h fenster 1366x650 & STYLE=mono h fenster 1440x900 & h spiele 1366x650 & STYLE=mono h spiele 1024x700 & wait
 h rest 1280x640 & STYLE=mono h rest 1440x900 & h rest 393x760 mobile & h seiten 430x932 mobile & wait
+STYLE=mono h seiten 430x932 mobile & h fenster 430x932 mobile & wait
 t gesten node gestures.js & t gesten-klein node gestures.js 360x640 & t ki-upload node ai.js & t mischen node others.js mix & wait
 PART=0/3 t verben node others.js gram & PART=1/3 t verben-2 node others.js gram & PART=2/3 t verben-3 node others.js gram & t erklaeren node others.js tour & wait
 t spiele node others.js games & t springen node scroll.js mobile 1 aquarell,mono es,ph & t durchklicken node crawl.js mobile es & t durchklicken-ph node crawl.js mobile ph & wait

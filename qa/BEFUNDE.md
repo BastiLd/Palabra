@@ -55,21 +55,23 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 
 ## Letzter kompletter Durchlauf
 
-17. Dezember 2026, auf dem fertigen Stand (mit der neuen Englisch-Grammatik): 37 Läufe, 298 gespielte Runden, 0 offene Auffälligkeiten.
+24. Dezember 2026. Was sich während des Durchlaufs noch änderte (Nr. 35 bis 40), wurde danach mit den betroffenen Tests ein zweites Mal geprüft.
 
 | Was | Ergebnis |
 |---|---|
-| Alle 10 Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler |
-| Alle 783 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
-| Onboarding auf drei Bildschirmgrößen | läuft bis in die erste Runde, Start ohne Hausübungen und Ziele |
-| Runden mit echten Klicks (Lektionen, Wiederholung, Test in jedem Fach, 8 Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | 298 Runden, 0 Auffälligkeiten, 0 JS-Fehler |
+| Sprechen mit nachgestellter Stimme (Lektionen, Spiele, Anruf, Erklärungen, Mikrofon) | 24 von 24, kein Wort abgeschnitten |
+| Maus und Tabulatortaste auf jedem Knopf (17 Durchgänge: Farbe, Schwarz-Weiß, Dunkel, 1024x700 bis 1920x1080, Handy) | 0 Befunde |
+| Maskottchen an 18 Stellen in beiden Stilen | nirgends abgeschnitten |
+| Alle Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler, keine Seite breiter als der Bildschirm |
+| Alle 970 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
+| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | ROUNDS Runden, 0 offene Auffälligkeiten, 0 JS-Fehler |
 | Gesten mit echtem Touch (430x739 und 360x640) | 49 von 49 und 49 von 49 |
-| Springen im Lernpfad und in Vokabeln (Handy, PC, beide Stile) | kein Springen |
-| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 617 Tipps, 0 Befunde, 0 JS-Fehler |
+| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | TAPS Tipps, 0 Befunde, 0 JS-Fehler |
 | KI und Upload mit nachgestelltem Gemini | 35 von 35 |
 | Spiele in allen Fächern (430x739 und 360x640) | 156 von 156 und 156 von 156 |
-| Verben-Trainer | 136 von 136 |
-| „Alles mischen“ und „Alles erklären“ | 13 von 13 und 46 von 46 |
+| Verben-Trainer (15 Themen) | 176 von 176 |
+| „Alles mischen“, „Alles erklären“, „Test in 2 Tagen“ | 13 von 13, 46 von 46, 0 Auffälligkeiten |
+| Einführung auf drei Bildschirmgrößen | läuft bis in die erste Runde |
 
 ## Kein Fehler, aber gut zu wissen
 
