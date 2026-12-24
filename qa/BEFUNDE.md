@@ -64,9 +64,9 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | Maskottchen an 18 Stellen in beiden Stilen | nirgends abgeschnitten |
 | Alle Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler, keine Seite breiter als der Bildschirm |
 | Alle 970 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
-| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | ROUNDS Runden, 0 offene Auffälligkeiten, 0 JS-Fehler |
+| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | 378 Runden, 0 offene Auffälligkeiten, 0 JS-Fehler |
 | Gesten mit echtem Touch (430x739 und 360x640) | 49 von 49 und 49 von 49 |
-| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | TAPS Tipps, 0 Befunde, 0 JS-Fehler |
+| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 620 Tipps, 0 Befunde, 0 JS-Fehler |
 | KI und Upload mit nachgestelltem Gemini | 35 von 35 |
 | Spiele in allen Fächern (430x739 und 360x640) | 156 von 156 und 156 von 156 |
 | Verben-Trainer (15 Themen) | 176 von 176 |
