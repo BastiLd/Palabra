@@ -72,23 +72,27 @@ Robert wünscht sich so viele wie möglich: Alles soll reagieren. Damit das nich
 
 ## Letzter kompletter Durchlauf
 
-24. Dezember 2026. Was sich während des Durchlaufs noch änderte (Nr. 35 bis 40), wurde danach mit den betroffenen Tests ein zweites Mal geprüft.
+24. Dezember 2026, abends, nach dem Einbau der Mikroanimationen.
 
 | Was | Ergebnis |
 |---|---|
+| Jeder Knopf reagiert auf Maus und Druck (Farbe und Schwarz-Weiß am PC, Farbe am Handy) | 584 Prüfungen, 0 Auffälligkeiten |
+| Nach dem Aufbau steht alles still, nichts bleibt unsichtbar (4 Durchgänge: PC, Handy, Dunkel, Schwarz-Weiß, Spanisch, Physik, Musik) | 0 Auffälligkeiten |
+| Druck genau auf die Kante, „Bewegung reduzieren“ | 56 und 80 Prüfungen, 0 Auffälligkeiten |
 | Sprechen mit nachgestellter Stimme (Lektionen, Spiele, Anruf, Erklärungen, Mikrofon) | 24 von 24, kein Wort abgeschnitten |
-| Maus und Tabulatortaste auf jedem Knopf (17 Durchgänge: Farbe, Schwarz-Weiß, Dunkel, 1024x700 bis 1920x1080, Handy) | 0 Befunde |
-| Maskottchen an 18 Stellen in beiden Stilen | nirgends abgeschnitten |
+| Maus und Tabulatortaste auf jedem Knopf (16 Durchgänge: Farbe, Schwarz-Weiß, Dunkel, 1024x700 bis 1440x900, Handy) | 0 offene Befunde |
 | Alle Seiten in 7 Fächern, Handy und PC, Farbe, Schwarz-Weiß, Dunkel | keine Fehler, keine Seite breiter als der Bildschirm |
-| Alle 970 Karten nehmen ihre eigene Lösung an | 0 Ausfälle |
-| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, PC, kleines Handy, Schwarz-Weiß) | 378 Runden, 0 offene Auffälligkeiten, 0 JS-Fehler |
+| Runden mit echten Klicks (alle Fächer, Rundenarten, 5-Tage-Plan, Test-Pakete) | 173 Runden, 0 Auffälligkeiten, 0 JS-Fehler |
 | Gesten mit echtem Touch (430x739 und 360x640) | 49 von 49 und 49 von 49 |
-| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 620 Tipps, 0 Befunde, 0 JS-Fehler |
+| Jeder Knopf und jeder Knopf in jedem Fenster (Handy, PC, Dunkel) | 617 Tipps, 0 Befunde, 0 JS-Fehler |
 | KI und Upload mit nachgestelltem Gemini | 35 von 35 |
-| Spiele in allen Fächern (430x739 und 360x640) | 156 von 156 und 156 von 156 |
-| Verben-Trainer (15 Themen) | 176 von 176 |
+| Spiele in allen Fächern (430x739) | 156 von 156 |
+| Verben-Trainer (alle Themen) | 186 von 186 |
 | „Alles mischen“, „Alles erklären“, „Test in 2 Tagen“ | 13 von 13, 46 von 46, 0 Auffälligkeiten |
 | Einführung auf drei Bildschirmgrößen | läuft bis in die erste Runde |
+| Tempo am Handy, Rechner vierfach gebremst | Aufbau einer Seite 27 bis 298 ms, 44 bis 61 Bilder pro Sekunde |
+
+Vom Durchlauf am Morgen gilt weiter, weil sich daran nichts geändert hat: Alle 970 Karten nehmen ihre eigene Lösung an, das Maskottchen ist nirgends abgeschnitten (am Abend in Farbe an der Hälfte der Stellen wiederholt).
 
 ## Kein Fehler, aber gut zu wissen
 
