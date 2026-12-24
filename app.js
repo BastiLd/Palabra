@@ -1,6 +1,6 @@
 // palabra: persönliche Lern-App. Diese Datei verbindet alles: Start, Navigation, Startseite, Lernpfad, Vokabeln, Profil.
 import { S, COURSES, course, decks, deckById, deckKind, cardsOf, P, isNew, isDue, isSure, missedLately, stats, nodes, doneOf, nextLesson, xpTotal, xpToday, streak, isDone, markDone, goalInfo, fmtDate, fmtShort, iso, dayNo, isoToDay, touch, flush, initSync, onSync, syncState, addDeck, addCard, updateCard, removeCard, removeDeck, restoreHidden, resetAll, hintOf, dueCards, uid, altsOf, dropAlt } from './store.js';
-import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, countUp, initMicro, reduced } from './ui.js';
+import { $, $$, esc, ic, fx, mood, sfx, toast, openSheet, closeSheet, initSheet, confirmSheet, confetti, bump, nope, initMicro, reduced } from './ui.js';
 import { initCaps, has, onCaps, onSpeak, say, stopSay, canSay, aiSource, geminiKey, geminiModel, setGeminiKey, testKey, aiMsg, DEFAULT_MODEL, sharedAi } from './caps.js';
 import { startSession, vLesson, roundInfo, speakable, solution, planOf, planStart, planMode, planStop, planDays, planSel, planCards, PLAN_SKIP, timeToday, MODES, MODE_PACE, PLAN_MIN } from './lesson.js';
 import { blot, brush, trail, grain, washes } from './tex.js';
@@ -12,10 +12,11 @@ import { vMix } from './mix.js';
 import { vTest, testInfo } from './test2.js';
 import { vTour, tourMinutes, tourPos, tourSlides } from './tour.js';
 import { initPullToRefresh } from './ptr.js';
+import { initMotion } from './motion.js';
 import { startOnboarding, onboardingOpen } from './onboard.js';
 
 const view = $('#view'), root = document.documentElement;
-initCaps(); onSpeak(on => fx.mascot.talk(on)); initSheet(); initMicro(); initPullToRefresh();
+initCaps(); onSpeak(on => fx.mascot.talk(on)); initSheet(); initMicro(); initMotion(); initPullToRefresh();
 
 /* ---------- Figuren und Hintergrund nachladen ---------- */
 // Klappt das Nachladen nicht (z. B. offline), bleiben gezeichnete Figuren und der Rest läuft weiter.
@@ -46,8 +47,8 @@ function applyStyle() {
 mqDark.addEventListener('change', applyStyle);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-style-set]'); if (!b || S.prefs.style === b.dataset.styleSet) return;
-  S.prefs.style = b.dataset.styleSet; touch('prefs'); applyStyle(); fx.mascot.react('happy');
-  if (route() === 'pfad') render();
+  S.prefs.style = b.dataset.styleSet; touch('prefs');
+  fx.move.unveil(() => { applyStyle(); fx.mascot.react('happy'); if (route() === 'pfad') render(); });
 });
 function moveBlob() {
   const on = $('.tabs a.on'), blob = $('.tabs .blob'); if (!blob) return;
@@ -80,7 +81,7 @@ GAME_IDS.forEach(id => routes[id] = vGames);
 const route = () => routes[location.hash.slice(1)] ? location.hash.slice(1) : 'heute';
 const moodFor = n => n === 'anruf' ? 'call' : n === 'lektion' ? 'focus' : (n === 'spiele' || GAME_IDS.includes(n)) ? 'play' : 'calm';
 let cleanups = [];
-const ctx = { updHeader, cleanup: fn => cleanups.push(fn), render: () => render(true) };
+const ctx = { updHeader, cleanup: fn => cleanups.push(fn), render: () => render(true), refresh: () => render() };
 // Jede Seite hängt ihre Handler an #view. Damit sich nach mehrmaligem Öffnen nichts stapelt, gehören alle Handler
 // zu einem Signal, das beim nächsten Seitenwechsel abgebrochen wird.
 let viewAbort = new AbortController();
@@ -89,7 +90,7 @@ let viewAbort = new AbortController();
 // (etwas gespeichert, gelöscht, ausgeblendet), bleibt man genau dort, wo man war.
 let lastRoute = '';
 function render(top) {
-  const name = route(), nav = top === true || top instanceof Event || name !== lastRoute, keepY = nav ? 0 : scrollY; lastRoute = name;
+  const name = route(), nav = top === true || top instanceof Event || name !== lastRoute, keepY = nav ? 0 : scrollY, settle = nav ? null : fx.move.glide(view); fx.again = name === lastRoute; lastRoute = name;
   cleanups.forEach(f => { try { f(); } catch { } }); cleanups = [];
   viewAbort.abort(); viewAbort = new AbortController(); view.onclick = null;   // Klick-Handler der vorigen Seite entfernen
   if (!onboardingOpen()) fx.mascot.unmount(); closeSheet(); stopSay();
@@ -99,11 +100,10 @@ function render(top) {
   $$('.tabs a[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   view.className = ''; view.style.minHeight = ''; view.innerHTML = '';
   routes[name](view, ctx, name);
-  if (nav) { view.classList.add('rise'); [...view.children].forEach((c, i) => c.style.setProperty('--d', i)); }
   const st = $('[data-mascot]', view); if (st && !onboardingOpen()) fx.mascot.mount(st);
   updSync();
   scrollTo({ top: keepY, behavior: 'instant' });
-  moveBlob(); mood(moodFor(name)); updHeader();
+  moveBlob(); mood(moodFor(name)); updHeader(); settle && settle();
 }
 addEventListener('hashchange', render);
 // Tipp auf den Reiter, auf dem man schon ist: zurück nach oben (wie in nativen Apps)
@@ -161,7 +161,7 @@ function bindPick(b, cid, sel, onChange) {
     if (i) { sel.skip = sel.skip.includes(id) ? sel.skip.filter(x => x !== id) : [...sel.skip, id]; sel.focus = sel.focus.filter(x => !sel.skip.includes(x)); }
     else sel.focus = sel.focus.includes(id) ? sel.focus.filter(x => x !== id) : [...sel.focus, id];
     const ds = decks(cid).filter(d => d.cards.length); if (sel.skip.length >= ds.length) { sel.skip = sel.skip.filter(x => x !== id); toast('Mindestens eine Einheit muss dabei sein.'); }
-    $('.plan-pick', b).outerHTML = pickHtml(cid, sel.skip, sel.focus); onChange && onChange();
+    const settle = fx.move.glide($('.plan-pick', b)); $('.plan-pick', b).outerHTML = pickHtml(cid, sel.skip, sel.focus); settle(); onChange && onChange();
   });
 }
 function pickSheet() {
@@ -269,7 +269,6 @@ function vHome(v) {
     <div class="hw">${hw.length ? hw.map(h => `<div class="hw-row ${h.done ? 'done' : ''}" data-hw="${esc(h.id)}"><button class="tick" aria-label="${h.done ? 'Als offen markieren' : 'Als erledigt markieren'}" aria-pressed="${!!h.done}">${ic('check')}</button><button class="hw-t"><b>${esc(h.title)}</b>${h.detail ? `<small>${esc(h.detail)}</small>` : ''}${h.due ? `<small class="due">${ic('clock')}Bis ${esc(fmtShort(h.due))}</small>` : ''}</button></div>`).join('') : `<p class="empty">Keine Hausübung offen. Beim Hochladen eines Blatts erkenne ich sie automatisch.</p>`}</div>
   </section>
   </div></div>`;
-  const tx = $('#tXp', v); if (tx && t) countUp(tx, t, 700);
   v.addEventListener('click', e => {
     const row = e.target.closest('[data-hw]');
     if (row && e.target.closest('.tick')) { const h = S.hw.find(x => x.id === row.dataset.hw); if (!h) return; h.done = !h.done; touch(); row.classList.toggle('done', h.done); if (h.done) { sfx.ok(); fx.mascot.react('happy'); const r = row.getBoundingClientRect(); confetti(30, r.left + 30, r.top); } return; }
@@ -285,7 +284,7 @@ function hwSheet(h) {
     <label class="fld"><span>Bis wann?</span><input class="field" id="hDue" type="date" value="${esc(h ? h.due || '' : '')}"></label>
     <div class="row">${h ? `<button class="btn ghost" id="hDel">Löschen</button>` : `<button class="btn ghost" data-close>Abbrechen</button>`}<button class="btn" id="hOk">Speichern</button></div>`);
   $('#hOk', b).onclick = () => {
-    const title = $('#hT', b).value.trim(); if (!title) { toast('Schreib kurz dazu, was zu tun ist.'); return; }
+    const title = $('#hT', b).value.trim(); if (!title) { toast('Schreib kurz dazu, was zu tun ist.'); nope($('#hT', b)); return; }
     const x = { title, detail: $('#hD', b).value.trim(), due: $('#hDue', b).value || '' };
     if (h) Object.assign(h, x); else S.hw.push({ id: uid('hw'), course: S.prefs.course, done: false, ...x });
     touch(); closeSheet(); render();
@@ -305,9 +304,9 @@ function goalSheet(g) {
   const gu = $('#gU', b); if (gu) gu.addEventListener('click', e => { const ch = e.target.closest('.chip'); if (!ch) return; const id = ch.dataset.d; pick.has(id) ? pick.delete(id) : pick.add(id); ch.classList.toggle('on', pick.has(id)); ch.setAttribute('aria-pressed', pick.has(id)); });
   $('#gOk', b).onclick = () => {
     const title = $('#gT', b).value.trim(), date = $('#gD', b).value;
-    if (!title) { toast('Gib dem Ziel einen Namen.'); return; }
-    if (!date || isoToDay(date) < dayNo()) { toast('Der Termin muss heute oder später sein.'); return; }
-    if (!pick.size) { toast('Wähle mindestens eine Einheit aus.'); return; }
+    if (!title) { toast('Gib dem Ziel einen Namen.'); nope($('#gT', b)); return; }
+    if (!date || isoToDay(date) < dayNo()) { toast('Der Termin muss heute oder später sein.'); nope($('#gD', b)); return; }
+    if (!pick.size) { toast('Wähle mindestens eine Einheit aus.'); nope($('#gU', b)); return; }
     const sel = ds.filter(d => pick.has(d.id)).map(d => d.id);
     if (g) Object.assign(g, { title, date, decks: sel }); else S.goals.push({ id: 'g-' + Date.now().toString(36), course: c.id, title, date, decks: sel });
     touch(); closeSheet(); render(); toast(fresh ? 'Ziel gesetzt. Ich teile die Lektionen auf die Tage auf.' : 'Gespeichert.');
@@ -361,7 +360,6 @@ function vPath(v) {
       // Der angetippte Kopf bleibt genau dort, wo der Finger ist. Reicht die Seite danach nicht mehr so weit, wird unten Platz gelassen.
       const y = u.getBoundingClientRect().top; openUnits.has(d.id) ? openUnits.delete(d.id) : openUnits.add(d.id);
       pathStay = true; try { render(); } finally { pathStay = false; }
-      view.classList.remove('rise');
       const nu = $(`.unit[data-deck="${CSS.escape(d.id)}"]`, view); if (!nu) return;
       const want = scrollY + nu.getBoundingClientRect().top - y, max = document.documentElement.scrollHeight - innerHeight;
       if (want > max) view.style.minHeight = (view.offsetHeight + want - max) + 'px';
@@ -393,7 +391,9 @@ function vVocab(v) {
     <div id="vlist"></div>
     <div class="row left"><button class="btn ghost" id="vNew">${ic('plus')}<span>Eigene Einheit</span></button></div>`;
   const list = $('#vlist', v);
-  function draw() {
+  // Beim Suchen, Filtern und Auf- und Zuklappen rückt nur nach, was sich geändert hat
+  const draw = () => { const settle = fx.move.glide(list); paint(); settle(); };
+  function paint() {
     const q = vq.trim().toLowerCase(); let any = false; list.style.minHeight = '';
     list.innerHTML = decks(cid).map(d => {
       const qa = deckKind(d) === 'qa', cs = d.cards.filter(x => passF(x) && (!q || x.f.toLowerCase().includes(q) || x.b.toLowerCase().includes(q)));
@@ -405,7 +405,7 @@ function vVocab(v) {
     }).join('') || '';
     if (!any) list.innerHTML = `<p class="empty">${q || vf !== 'alle' ? 'Dazu habe ich nichts gefunden.' : `Für ${esc(c.name)} gibt es noch keine ${noun}. Lade ein Blatt hoch oder leg eine eigene Einheit an.`}</p>`;
   }
-  draw();
+  paint();
   $('#vq', v).addEventListener('input', e => { vq = e.target.value; draw(); });
   v.addEventListener('click', async e => {
     const f = e.target.closest('[data-f]'); if (f) { vf = f.dataset.f; $$('.filters .chip', v).forEach(x => x.classList.toggle('on', x === f)); draw(); return; }
@@ -453,7 +453,7 @@ function cardSheet(d, card, redraw) {
     <label class="fld"><span>${qa ? 'Erklärung' : 'Merkhilfe, z. B. ein englisches Wort'}</span><input class="field" id="cE" maxlength="200" value="${esc(card ? (qa ? card.ex : card.en) : '')}"></label>
     <div class="row">${card ? `<button class="btn ghost" id="cDel">Löschen</button>` : `<button class="btn ghost" data-close>Abbrechen</button>`}<button class="btn" id="cOk">Speichern</button></div>`);
   $('#cOk', b).onclick = () => {
-    const f = $('#cF', b).value.trim(), bb = $('#cB', b).value.trim(), e = $('#cE', b).value.trim(); if (!f || !bb) { toast('Beide Seiten brauchen einen Text.'); return; }
+    const f = $('#cF', b).value.trim(), bb = $('#cB', b).value.trim(), e = $('#cE', b).value.trim(); if (!f || !bb) { toast('Beide Seiten brauchen einen Text.'); nope($(f ? '#cB' : '#cF', b)); return; }
     const x = qa ? { f, b: bb, ex: e } : { f, b: bb, en: e };
     if (card) updateCard(d, card.id, x); else addCard(d, x);
     closeSheet(); redraw(); toast('Gespeichert.');
@@ -492,7 +492,7 @@ function deckSheet() {
   $('#dL', b).addEventListener('input', e => { const n = parseLines(e.target.value).length; $('#dInfo', b).textContent = n ? `${n} ${n === 1 ? 'Karte erkannt' : 'Karten erkannt'}.` : 'Noch keine Karte erkannt. Trenne beide Seiten mit einem Gleichheitszeichen.'; });
   $('#dOk', b).onclick = () => {
     const title = $('#dT', b).value.trim(), cards = parseLines($('#dL', b).value);
-    if (!title) { toast('Gib der Einheit einen Namen.'); return; } if (!cards.length) { toast('Trag mindestens eine Karte ein.'); return; }
+    if (!title) { toast('Gib der Einheit einen Namen.'); nope($('#dT', b)); return; } if (!cards.length) { toast('Trag mindestens eine Karte ein.'); nope($('#dL', b)); return; }
     const d = addDeck({ course: c.id, title, sub: `${cards.length} Karten`, tag: 'Eigene', cards }); vOpen.add(d.id); closeSheet(); render(); toast('Einheit angelegt. Sie steht jetzt auch im Lernpfad.');
   };
 }
@@ -542,7 +542,7 @@ function vMe(v) {
     </div></section>`;
   const set = (id, fn) => $('#' + id, v).addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $$('#' + id + ' .chip', v).forEach(x => x.classList.toggle('on', x === c)); fn(c.dataset.v); touch('prefs'); });
   set('mGoal', x => { S.prefs.goal = +x; updHeader(); });
-  set('mTheme', x => { S.prefs.theme = x; applyStyle(); });
+  set('mTheme', x => { S.prefs.theme = x; fx.move.unveil(applyStyle); });
   set('mRate', x => { S.prefs.rate = +x; if (canSay()) say(course().lang === 'en' ? 'This is how fast I speak.' : 'Así de rápido hablo.', { lang: course().lang === 'en' ? 'en' : 'es', rate: +x }); });
   set('mStrict', x => { S.prefs.strict = x === '1'; });
   set('mFlow', x => { S.prefs.flow = x === '1'; });
@@ -563,7 +563,6 @@ function vMe(v) {
     kS.onclick = () => { const k = $('#mKey', v).value.trim(); info.textContent = k ? 'Gespeichert.' : 'Schlüssel entfernt.'; setGeminiKey(k, $('#mModel', v).value); $('#mKeyTest', v).disabled = !k && !sharedAi(); if (k) test(); else info.textContent = sharedAi() ? 'Eigener Schlüssel entfernt. Es gilt wieder der gemeinsame Zugang.' : 'Schlüssel entfernt.'; };
     $('#mKeyTest', v).onclick = test;
   }
-  countUp($('#sXp', v), xpTotal(), 800);
   ctx.cleanup(onCaps(() => { $$('[data-cap]', view).forEach(x => x.textContent = yes(has.sample)); const a = document.activeElement; if (route() === 'ich' && !$('#sheet').classList.contains('open') && !(a && ['mName', 'mKey', 'mModel'].includes(a.id)) && !$('#mKeyInfo', view)?.textContent) render(); }));
 }
 

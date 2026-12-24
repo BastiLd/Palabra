@@ -46,12 +46,28 @@ Stand: 24. Dezember 2026. Alles, was beim Durchtesten gefunden wurde, mit Status
 | 38 | Lernpfad in Schwarz-Weiß | Namen endeten mit „…“, obwohl Platz war. | Zwei Zeilen statt Kürzen. | Bildschirmfotos |
 | 39 | Spanisch | „Schule“ heißt el colegio und la escuela. Wer das andere Wort schrieb, bekam „falsch“, und es konnte sogar als falsche Antwort in der Auswahl stehen. Ebenso „¿Qué haces?“ und „¿A qué te dedicas?“. | Ein gelerntes Wort mit genau derselben Bedeutung zählt („Stimmt auch! Hier gemeint war …“) und steht nie mehr als falsche Antwort da. | `data.js` |
 | 40 | Anruf und Lernpfad am Handy | Beim Beheben von Nr. 30 selbst eingebaut und im Schlusstest gefunden: Die breitere Zeichenfläche machte die Seite 26 px breiter als den Bildschirm. | Die Seite schneidet genau am Bildschirmrand. Die Tests vergleichen jetzt mit der echten Bildschirmbreite, vorher wuchs das Vergleichsmaß mit. | `screens.js`, `gestures.js`, `others.js`, `play.js`, `test2.js` |
+| 41 | Verben-Trainer und „Alles erklären“ | Die Leiste mit dem Kreuz klebte ganz oben am Bildschirmrand. Am PC war der Rahmen um das Kreuz oben 6 px abgeschnitten, in der installierten App am iPhone lag die Leiste unter der Uhr. | Gleicher Abstand wie in den Lektionen, samt Platz für die Kamera-Insel. | `hover.js rest` |
+| 42 | Knopf genau an der Kante gedrückt | Der Knopf sinkt beim Drücken ein, der Zeiger lag dann daneben und der Druck zählte nicht. | Der Druck zählt, wenn er auf dem Knopf begonnen hat und dort endet, wo der Knopf vorher war. | `motion.js kante` |
+| 43 | „Test in 2 Tagen“ | Nach dem Abhaken eines Schritts sprang die Seite nach oben. | Die Seite bleibt, wo sie ist, nur Geändertes bewegt sich. | `test2.js`, `motion.js ruhe` |
+| 44 | Pflichtfelder | Fehlte im Fenster ein Titel oder ein Datum, kam nur eine Meldung. Welches Feld gemeint war, sah man nicht. | Das Feld schüttelt sich und bekommt den Cursor. | `crawl.js` |
 
 ## Neu gebaut und getestet
 
 - Onboarding in 5 Schritten (Name, Fach, Probe-Karte, Tagesziel und Aussehen, Start). Test: `onb.js` auf 430x739, 360x640 und 1440x900.
 - Lektionen: erst zeigen, dann erkennen, hören und bauen, am Schluss nur zwei passende kurze Wörter schreiben. Pro Runde steigt eine Karte höchstens eine Stufe. Test: `play.js`.
 - KI für alle: `config.js` mit gemeinsamem Schlüssel oder Zwischenserver, eigener Schlüssel hat Vorrang. Test: `ai.js` (nachgestellte KI, Foto hochladen bis Speichern, Fehlermeldungen, Anruf).
+
+## Mikroanimationen (motion.js und motion.css, 24.12.2026)
+
+Robert wünscht sich so viele wie möglich: Alles soll reagieren. Damit das nicht wieder zuckt oder etwas abschneidet, gelten diese Regeln:
+
+- Drüberfahren verschiebt nie den Knopf selbst, nur Licht, Farbe und das Symbol darin.
+- Alles ist sofort bedienbar, auch während es noch einblendet. Nach spätestens 1,8 Sekunden ist die Seite ruhig.
+- Neue Inhalte treten von selbst ein, dafür braucht eine neue Seite nichts zu tun. Neue Behälter, deren Kinder einzeln kommen sollen, gehören in die Liste `GROUP` in `motion.js`.
+- Wird dieselbe Seite neu gezeichnet: vorher `const fertig = fx.move.glide(box)`, danach `fertig()`. Dann rücken die Einträge an ihren Platz, statt zu springen.
+- Schwarz-Weiß bleibt still: kürzere Wege, kein Neigen, keine bunten Kleckse.
+- „Bewegung reduzieren“ im Gerät schaltet alles außer Farbe und Licht ab.
+- Eigene Klassen heißen `lit`, `mk`, `dab`, `ring`, `tip`, `fly`, `bye`. Vor einem neuen Namen nachsehen, ob es ihn schon gibt (`ghost` und `splat` gab es schon und machten Knöpfe kaputt).
 
 ## Letzter kompletter Durchlauf
 
@@ -115,6 +131,7 @@ Voraussetzung: Node mit Playwright (`NODE_PATH` zeigt darauf) und einmalig `mkdi
 | `others.js` | Alle 6 Spiele in allen Fächern bis zum Ende, Verben-Trainer komplett, Mischen, „Alles erklären“ |
 | `speech.js` | Sprechen mit nachgestellter Stimme (`stimme.js`, spricht so lange wie eine echte): Wird jedes Wort zu Ende gesprochen? Wartet die App damit? Tempo, Mikrofon, Anruf. Teile: `lektion`, `spiele`, `rest` |
 | `hover.js` | Fährt mit der Maus an den Rand und in die Mitte von jedem Knopf und geht alles mit der Tabulatortaste durch: Bewegung, Zucken, abgeschnittene Rahmen, gekappter oder verdeckter Text. Teile: `seiten`, `faecher`, `fenster`, `lektion`, `spiele`, `rest`, dann die Größe (`1366x650`), `mobile` für Touch, `STYLE=mono`, `DARK=1` |
+| `motion.js` | Mikroanimationen: `ruhe` (nach dem Aufbau steht alles still, nichts bleibt unsichtbar oder übrig), `reagiert` (jeder Knopf antwortet auf Maus und Druck, mit `HALF=0` und `HALF=1` in zwei Hälften), `kante` (Druck am Rand zählt), `weniger` („Bewegung reduzieren“), `tempo` (Bilder pro Sekunde, vierfach gebremst). Dazu `mobile`, `STYLE=mono`, `DARK=1`, `COURSE=ph` |
 | `figur.js` | Dreht und bewegt Ladore und Ladora an allen Stellen und misst, ob etwas am Rand der Zeichenfläche abgeschnitten wird |
 
 ## Test in 2 Tagen (20.12.2026)

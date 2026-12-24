@@ -8,7 +8,8 @@ export const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--)
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 // Die Figur und der Hintergrund werden nachgeladen; bis dahin stehen hier Platzhalter, die nichts tun.
-export const fx = { mascot: { mount() { }, unmount() { }, setStyle() { }, react() { }, talk() { }, ok: false }, bg: null };
+// move: Bewegungen aus motion.js. Ohne sie wird einfach direkt neu gezeichnet.
+export const fx = { mascot: { mount() { }, unmount() { }, setStyle() { }, react() { }, talk() { }, ok: false }, bg: null, again: false, move: { glide: () => () => { }, fly() { }, flyTiles: (box, redraw) => redraw(), unveil: change => change(), splat() { }, draw() { }, toast() { }, pull() { } } };
 export const mood = m => { try { fx.bg && fx.bg.mood(m); } catch { } };
 export const splash = (x, y, big) => { try { fx.bg && fx.bg.splash(x, y, big); } catch { } };
 
@@ -43,7 +44,7 @@ export function toast(msg, ms = 2800, act = null) {
   const t = $('#toast'); if (!t || !msg) return; ms = Math.max(ms, 1700 + String(msg).length * 60);   // lange Sätze bleiben länger stehen
   t.textContent = msg; t.classList.toggle('has-act', !!act);
   if (act) { const b = document.createElement('button'); b.textContent = act[0]; b.onclick = () => { t.classList.remove('show'); act[1](); }; t.appendChild(b); }
-  t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), act ? Math.max(ms, 6000) : ms);
+  fx.move.toast(t, msg); t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), act ? Math.max(ms, 6000) : ms);
 }
 
 /* ---------- Bottom-Sheet ---------- */
@@ -64,9 +65,9 @@ export function initSheet() {
   sh.addEventListener('touchmove', e => {
     if (y0 === null) return; const d = e.touches[0].clientY - y0;
     if (!drag) { if (d < -6) { y0 = null; return; } if (d < 6) return; drag = true; sh.style.transition = 'none'; }
-    dy = Math.max(0, d); sh.style.transform = `translate(-50%,${dy}px)`; $('#sheetBack').style.opacity = Math.max(.25, 1 - dy / 420); if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, d); sh.style.transform = `translate(-50%,${dy}px)`; fx.move.pull(sh, dy); $('#sheetBack').style.opacity = Math.max(.25, 1 - dy / 420); if (e.cancelable) e.preventDefault();
   }, { passive: false });
-  const up = () => { if (y0 === null) return; y0 = null; if (!drag) return; drag = false; sh.style.transition = ''; $('#sheetBack').style.opacity = ''; if (dy > 90) closeSheet(); else sh.style.transform = ''; };
+  const up = () => { if (y0 === null) return; y0 = null; if (!drag) return; drag = false; sh.style.transition = ''; fx.move.pull(sh, 0); $('#sheetBack').style.opacity = ''; if (dy > 90) closeSheet(); else sh.style.transform = ''; };
   sh.addEventListener('touchend', up); sh.addEventListener('touchcancel', up);
   document.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && sh.classList.contains('open')) { e.preventDefault(); closeSheet(); } });
@@ -104,23 +105,20 @@ export function confetti(n = 110, x = innerWidth / 2, y = innerHeight * .45) {
 
 /* ---------- Kleine Bewegungen ---------- */
 export function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+// Feld fehlt noch etwas: es schüttelt sich und bekommt den Cursor
+export function nope(el) { if (!el) return; shake(el); if (el.matches('input,textarea')) el.focus({ preventScroll: true }); }
 export function bump(el) { if (!el) return; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-export function countUp(el, to, ms = 900) {
-  if (reduced || !to) { el.textContent = to; return; }
-  const t0 = performance.now(); const f = now => { const p = Math.min((now - t0) / ms, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
-}
 export function initMicro() {
   // Bildschirmtastatur: sichtbare Höhe merken, damit Eingabefeld und Knöpfe über der Tastatur bleiben
   const vv = window.visualViewport;
   if (vv) { const set = () => { const kb = innerHeight - vv.height > 140 && Math.abs(vv.scale - 1) < .02; document.body.classList.toggle('kbd', kb); if (kb) { document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); document.documentElement.style.setProperty('--kbh', Math.max(0, Math.round(innerHeight - vv.height)) + 'px'); if (document.body.classList.contains('focus')) scrollTo(0, 0); } else { document.documentElement.style.removeProperty('--vvh'); document.documentElement.style.removeProperty('--kbh'); } }; vv.addEventListener('resize', set); vv.addEventListener('scroll', () => { if (document.body.classList.contains('kbd') && document.body.classList.contains('focus') && vv.offsetTop > 0) scrollTo(0, 0); }); }
   document.addEventListener('pointerdown', e => {
     const el = e.target.closest('.btn,.chip,.node,.opt,.icon-btn,.tick,.say,.game,.tile,.key,.mem,.plan a,.quick a,.tabs a,.unit-head');
-    if (!el || el.disabled) return;
-    el.classList.remove('squish'); void el.offsetWidth; el.classList.add('squish'); sfx.tap(); buzz(8);
+    if (!el || el.disabled) return; sfx.tap(); buzz(8);   // das Eindrücken selbst macht motion.js
   });
   // jeder Fingertipp hinterlässt einen kleinen Wassertropfen im Hintergrund
   document.addEventListener('pointerdown', e => { if (!e.target.closest('input,textarea')) splash(e.clientX, e.clientY, !!e.target.closest('.btn.big,.node,.main-go')); }, { passive: true });
-  document.addEventListener('animationend', e => e.target.classList && e.target.classList.remove('squish', 'pop', 'shake'));
+  document.addEventListener('animationend', e => e.target.classList && e.target.classList.remove('pop', 'shake'));
 }
 // Leiste mit Sonderzeichen über dem Schreibfeld
 const CHARS = { es: ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'], de: ['ä', 'ö', 'ü', 'ß'], en: [], ph: ['·', '/', 'Ω', 'V', 'A', 'ä', 'ö', 'ü'] };
